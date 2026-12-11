@@ -3220,6 +3220,8 @@ static UIViewController *ti_topViewController(void) {
 static NSMutableArray<NSString *> *ti_toastQueue = nil;
 static BOOL ti_toastShowing = NO;
 static BOOL ti_toastObserverRegistered = NO;
+static BOOL ti_toastRetryScheduled = NO;
+static CGFloat ti_keyboardHeight = 0.0;
 
 static UIWindow *ti_activeToastWindow(void) {
     UIWindow *fallback = nil;
@@ -3239,12 +3241,106 @@ static UIWindow *ti_activeToastWindow(void) {
     return fallback;
 }
 
+static BOOL ti_isVideoLayer(CALayer *layer) {
+    if (!layer || layer.hidden || layer.opacity <= 0.01) return NO;
+    if ([layer isKindOfClass:[AVPlayerLayer class]] || [layer isKindOfClass:[AVSampleBufferDisplayLayer class]]) {
+        return YES;
+    }
+    for (CALayer *sub in layer.sublayers) {
+        if ([sub isKindOfClass:[AVPlayerLayer class]] || [sub isKindOfClass:[AVSampleBufferDisplayLayer class]]) {
+            if (!sub.hidden && sub.opacity > 0.01 && sub.bounds.size.width >= 100.0 && sub.bounds.size.height >= 60.0) {
+                return YES;
+            }
+        }
+    }
+    return NO;
+}
+
+static CGRect ti_findVisibleVideoRect(UIView *view, UIWindow *win) {
+    if (!view || view.hidden || view.alpha <= 0.01) return CGRectZero;
+    CGRect result = CGRectZero;
+    NSString *cls = NSStringFromClass(view.class);
+    BOOL isVideoView = ti_isVideoLayer(view.layer) ||
+                       [cls containsString:@"VideoPlayerView"] ||
+                       [cls containsString:@"PlayerLayerView"] ||
+                       [cls containsString:@"IVSPlayerView"] ||
+                       [cls containsString:@"HLSPlayerView"];
+    if (isVideoView) {
+        CGRect r = [view convertRect:view.bounds toView:win];
+        r = CGRectIntersection(r, win.bounds);
+        if (!CGRectIsNull(r) && r.size.width >= 120.0 && r.size.height >= 70.0) {
+            result = r;
+        }
+    }
+    for (UIView *sub in view.subviews) {
+        CGRect subRect = ti_findVisibleVideoRect(sub, win);
+        if (!CGRectIsEmpty(subRect)) {
+            result = CGRectIsEmpty(result) ? subRect : CGRectUnion(result, subRect);
+        }
+    }
+    return result;
+}
+
+static void ti_drainToastQueue(void);
+
+static void ti_scheduleToastRetry(void) {
+    if (ti_toastRetryScheduled) return;
+    ti_toastRetryScheduled = YES;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        ti_toastRetryScheduled = NO;
+        ti_drainToastQueue();
+    });
+}
+
 static void ti_drainToastQueue(void) {
     if (ti_toastShowing || !ti_toastQueue.count) return;
     UIWindow *targetWin = ti_activeToastWindow();
     if (!targetWin) return;
 
+    CGFloat winW = targetWin.bounds.size.width;
+    CGFloat winH = targetWin.bounds.size.height;
     NSString *message = ti_toastQueue.firstObject;
+
+    UILabel *measureLabel = [[UILabel alloc] init];
+    measureLabel.text = message;
+    measureLabel.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightSemibold];
+    measureLabel.numberOfLines = 2;
+    CGFloat maxTextW = MAX(120.0, winW - 72.0);
+    CGSize fit = [measureLabel sizeThatFits:CGSizeMake(maxTextW, 60.0)];
+    CGFloat w = MIN(winW - 40.0, fit.width + 32.0);
+    CGFloat h = MAX(36.0, fit.height + 16.0);
+    CGFloat x = (winW - w) / 2.0;
+
+    CGRect videoRect = ti_findVisibleVideoRect(targetWin, targetWin);
+    CGRect avoidRect = CGRectIsEmpty(videoRect) ? CGRectZero : CGRectInset(videoRect, -6.0, -6.0);
+
+    CGFloat bottomSafe = targetWin.safeAreaInsets.bottom;
+    CGFloat topSafe = targetWin.safeAreaInsets.top;
+    CGFloat bottomY = (ti_keyboardHeight > 0.0) ? (winH - ti_keyboardHeight - h - 12.0) : (winH - bottomSafe - h - 76.0);
+    CGFloat belowVideoY = CGRectIsEmpty(videoRect) ? -1.0 : (CGRectGetMaxY(videoRect) + 12.0);
+    CGFloat topY = topSafe + 10.0;
+
+    CGFloat chosenY = -1.0;
+    BOOL fromTop = NO;
+    CGFloat candidates[3] = { bottomY, belowVideoY, topY };
+    BOOL isTopSlot[3] = { NO, YES, YES };
+    for (int i = 0; i < 3; i++) {
+        CGFloat cy = candidates[i];
+        if (cy < topSafe + 4.0 || cy + h > winH - 8.0) continue;
+        CGRect candRect = CGRectMake(x, cy, w, h);
+        if (CGRectIsEmpty(avoidRect) || !CGRectIntersectsRect(candRect, avoidRect)) {
+            chosenY = cy;
+            fromTop = isTopSlot[i];
+            break;
+        }
+    }
+
+    if (chosenY < 0.0) {
+        // Fullscreen video covers all non-overlapping slots; defer until video exits fullscreen
+        ti_scheduleToastRetry();
+        return;
+    }
+
     [ti_toastQueue removeObjectAtIndex:0];
     ti_toastShowing = YES;
 
@@ -3269,23 +3365,19 @@ static void ti_drainToastQueue(void) {
     label.numberOfLines = 2;
     [pill addSubview:label];
 
-    CGFloat maxTextW = MAX(120.0, targetWin.bounds.size.width - 72.0);
-    CGSize fit = [label sizeThatFits:CGSizeMake(maxTextW, 60.0)];
-    CGFloat w = MIN(targetWin.bounds.size.width - 40.0, fit.width + 32.0);
-    CGFloat h = MAX(36.0, fit.height + 16.0);
-    CGFloat topY = targetWin.safeAreaInsets.top + 10.0;
-    pill.frame = CGRectMake((targetWin.bounds.size.width - w) / 2.0, topY - 12.0, w, h);
+    CGFloat slideOffset = fromTop ? -12.0 : 12.0;
+    pill.frame = CGRectMake(x, chosenY + slideOffset, w, h);
     label.frame = CGRectInset(pill.bounds, 14.0, 6.0);
     [targetWin addSubview:pill];
 
     [UIView animateWithDuration:0.22 delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{
         pill.alpha = 1.0;
-        pill.frame = CGRectMake((targetWin.bounds.size.width - w) / 2.0, topY, w, h);
+        pill.frame = CGRectMake(x, chosenY, w, h);
     } completion:^(BOOL finished) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.4 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             [UIView animateWithDuration:0.22 delay:0 options:UIViewAnimationOptionCurveEaseIn animations:^{
                 pill.alpha = 0.0;
-                pill.frame = CGRectMake((targetWin.bounds.size.width - w) / 2.0, topY - 10.0, w, h);
+                pill.frame = CGRectMake(x, chosenY + slideOffset, w, h);
             } completion:^(BOOL done) {
                 [pill removeFromSuperview];
                 ti_toastShowing = NO;
@@ -3304,13 +3396,23 @@ void TI_showToast(NSString *message) {
         }
         if (!ti_toastObserverRegistered) {
             ti_toastObserverRegistered = YES;
-            [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidBecomeActiveNotification
-                                                              object:nil
-                                                               queue:[NSOperationQueue mainQueue]
-                                                          usingBlock:^(NSNotification * _Nonnull note) {
+            NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
+            [nc addObserverForName:UIApplicationDidBecomeActiveNotification object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification * _Nonnull note) {
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
                     ti_drainToastQueue();
                 });
+            }];
+            [nc addObserverForName:UIDeviceOrientationDidChangeNotification object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification * _Nonnull note) {
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                    ti_drainToastQueue();
+                });
+            }];
+            [nc addObserverForName:UIKeyboardWillShowNotification object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification * _Nonnull note) {
+                CGRect kbFrame = [note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
+                ti_keyboardHeight = kbFrame.size.height;
+            }];
+            [nc addObserverForName:UIKeyboardWillHideNotification object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification * _Nonnull note) {
+                ti_keyboardHeight = 0.0;
             }];
         }
         if (ti_toastQueue.count < 5 && ![ti_toastQueue.lastObject isEqualToString:copy]) {

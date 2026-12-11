@@ -23,7 +23,7 @@ Keep older Twitch versions alive on rootless iOS 15+ (`arm64` / `arm64e`, ElleKi
 - **Update & Deprecation Bypass:** Suppresses forced Twitch app update and deprecation popups so older versions (such as `19.4` on iOS 15+) keep working without nagging.
 - **Ad-Blocking:** Stream HLS ad-block proxy (Control D DoH or custom HTTP/HTTPS proxy), feed/headliner ad removal, client VAST ad suppression and Turbo upsell/icon hiding.
 - **Chat & Player Clean-Up:** Auto-accept chat rules, hide mature warnings, keep mod-deleted messages, confirm follow/unfollow and optional toggles to hide Hype Train, leaderboards, pinned messages, polls, predictions, chat header, bits, subscribe buttons and the clip button.
-- **Sleep Timer & Playback:** Slider, preset chips and custom minutes sheet accessible from **TWImmortal Settings** and Twitch's in-player **Sleep Timer** menu, with optional screen lock on expire and early shutdown if the stream ends. Includes raid blocking, offline autoplay blocking, Audio-Only mode and PiP control.
+- **Sleep Timer & Playback:** Slider, preset chips and custom minutes sheet accessible from **TWImmortal Settings** or the **Sleep** button in the video player gear menu bar, with optional screen lock on expire and early shutdown if the stream ends. Includes raid blocking, offline autoplay blocking, Audio-Only mode and PiP control.
 - **Automation & Feed:** Auto-claim Drops and Channel Points, background audio playback, feed watch-limit bypass and toggles to hide Stories, short-form Clips/Reels, story promos and Recommended/Offline sections on the Following tab.
 - **Quick Settings Access:** Open **TWImmortal Settings** from your Account Menu or the bottom bar of the video player gear menu.
 

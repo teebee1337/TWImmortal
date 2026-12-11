@@ -169,13 +169,6 @@ static void ti_log(NSString *format, ...) {
 @interface _TtC6Twitch31ChannelChatConnectionController : NSObject
 @end
 
-@interface _TtC12TwitchCoreUI25ActionSheetViewController : UIViewController
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView;
-- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section;
-- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath;
-- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath;
-@end
-
 @interface TWTwitchChatAdapter : NSObject
 @end
 
@@ -3417,171 +3410,6 @@ void TI_showToast(NSString *message) {
     });
 }
 
-// ─── Chat / Player Sleep Timer Custom Duration Integration ──────────────────
-
-static char ti_isSleepSheetKey;
-static BOOL ti_checkingSleepSheet = NO;
-static void ti_collectLabelsAndImages(UIView *view, NSMutableArray<UILabel *> *labels, NSMutableArray<UIImageView *> *images);
-
-static BOOL ti_textHasSleepHeader(NSString *txt) {
-    if (!txt.length) return NO;
-    NSString *low = txt.lowercaseString;
-    return [low containsString:@"sleep timer"] || [low containsString:@"uyku zamanlay"];
-}
-
-static UITableView *ti_findTableViewInView(UIView *view) {
-    if (!view) return nil;
-    if ([view isKindOfClass:[UITableView class]]) return (UITableView *)view;
-    for (UIView *sub in view.subviews) {
-        UITableView *tv = ti_findTableViewInView(sub);
-        if (tv) return tv;
-    }
-    return nil;
-}
-
-static BOOL ti_isSleepTimerCoreUISheet(UIViewController *vc, UITableView *tableView) {
-    if (!vc) return NO;
-    NSNumber *cached = objc_getAssociatedObject(vc, &ti_isSleepSheetKey);
-    if (cached != nil) return [cached boolValue];
-    if (ti_checkingSleepSheet) return NO;
-
-    ti_checkingSleepSheet = YES;
-    BOOL matched = ti_textHasSleepHeader(vc.title) || ti_textHasSleepHeader(vc.navigationItem.title);
-
-    if (!matched && vc.isViewLoaded && vc.view) {
-        NSMutableString *txt = [NSMutableString string];
-        ti_collectLabelsText(vc.view, txt);
-        matched = ti_textHasSleepHeader(txt);
-    }
-    ti_checkingSleepSheet = NO;
-
-    if (matched) {
-        objc_setAssociatedObject(vc, &ti_isSleepSheetKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    }
-    return matched;
-}
-
-static NSInteger ti_parseMinutesFromText(NSString *text) {
-    if (!text.length) return -1;
-    NSString *low = text.lowercaseString;
-    if ([low containsString:@"off"] || [low containsString:@"kapal"]) {
-        return 0;
-    }
-    NSScanner *scanner = [NSScanner scannerWithString:low];
-    scanner.charactersToBeSkipped = [[NSCharacterSet decimalDigitCharacterSet] invertedSet];
-    NSInteger val = 0;
-    if (![scanner scanInteger:&val] || val <= 0) return -1;
-    if ([low containsString:@"hour"] || [low containsString:@"hr"] || [low containsString:@"saat"]) {
-        return val * 60;
-    }
-    return val;
-}
-
-%hook _TtC12TwitchCoreUI25ActionSheetViewController
-
-- (void)viewDidAppear:(BOOL)animated {
-    %orig;
-    UITableView *tv = ti_findTableViewInView(self.view);
-    if (!objc_getAssociatedObject(self, &ti_isSleepSheetKey) && tv) {
-        NSInteger durationHits = 0;
-        BOOL hasOff = NO;
-        BOOL hasHeader = ti_isSleepTimerCoreUISheet(self, tv);
-        if (!hasHeader) {
-            for (UITableViewCell *cell in tv.visibleCells) {
-                NSMutableString *txt = [NSMutableString string];
-                ti_collectLabelsText(cell.contentView, txt);
-                NSString *low = txt.lowercaseString;
-                if (ti_textHasSleepHeader(low)) hasHeader = YES;
-                if ([low containsString:@"off"] || [low containsString:@"kapal"]) hasOff = YES;
-                if ([low containsString:@"15 min"] || [low containsString:@"30 min"] ||
-                    [low containsString:@"45 min"] || [low containsString:@"1 hour"] ||
-                    [low containsString:@"15 dk"] || [low containsString:@"30 dk"]) {
-                    durationHits++;
-                }
-            }
-        }
-        if (hasHeader || (hasOff && durationHits >= 2)) {
-            objc_setAssociatedObject(self, &ti_isSleepSheetKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-            [tv reloadData];
-        }
-    }
-}
-
-- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    NSInteger rows = %orig(tableView, section);
-    if (ti_isSleepTimerCoreUISheet(self, tableView)) {
-        NSInteger lastSec = [self numberOfSectionsInTableView:tableView] - 1;
-        if (section == lastSec) {
-            return rows + 1;
-        }
-    }
-    return rows;
-}
-
-- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
-    if (ti_isSleepTimerCoreUISheet(self, tableView)) {
-        NSInteger lastSec = [self numberOfSectionsInTableView:tableView] - 1;
-        NSInteger origRows = [self tableView:tableView numberOfRowsInSection:lastSec] - 1;
-        if (indexPath.section == lastSec && indexPath.row == origRows) {
-            UITableViewCell *cell = nil;
-            if (origRows > 0) {
-                cell = %orig(tableView, [NSIndexPath indexPathForRow:origRows - 1 inSection:lastSec]);
-            }
-            if (!cell) {
-                cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"TISleepCustomCell"];
-            }
-            NSInteger rem = TI_sleepTimerRemainingSeconds();
-            NSString *label = (rem > 0)
-                ? [NSString stringWithFormat:@"Slider & Custom… (%ldm left)", (long)((rem + 59) / 60)]
-                : @"Slider & Custom…";
-
-            NSMutableArray<UILabel *> *labels = [NSMutableArray array];
-            NSMutableArray<UIImageView *> *images = [NSMutableArray array];
-            ti_collectLabelsAndImages(cell.contentView, labels, images);
-            if (labels.count > 0) {
-                labels.firstObject.text = label;
-                for (NSUInteger i = 1; i < labels.count; i++) labels[i].text = nil;
-            } else {
-                cell.textLabel.text = label;
-            }
-            if (images.count > 0) {
-                if (@available(iOS 13.0, *)) {
-                    images.firstObject.image = [UIImage systemImageNamed:@"timer"];
-                }
-            }
-            return cell;
-        }
-    }
-    return %orig(tableView, indexPath);
-}
-
-- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
-    if (ti_isSleepTimerCoreUISheet(self, tableView)) {
-        NSInteger lastSec = [self numberOfSectionsInTableView:tableView] - 1;
-        NSInteger origRows = [self tableView:tableView numberOfRowsInSection:lastSec] - 1;
-        if (indexPath.section == lastSec && indexPath.row == origRows) {
-            [tableView deselectRowAtIndexPath:indexPath animated:YES];
-            UIViewController *presenter = self.presentingViewController ?: ti_topViewController();
-            [self dismissViewControllerAnimated:YES completion:^{
-                TI_presentSleepTimerSheetFromViewController(presenter, nil);
-            }];
-            return;
-        }
-        UITableViewCell *cell = [tableView cellForRowAtIndexPath:indexPath];
-        if (cell) {
-            NSMutableString *txt = [NSMutableString string];
-            ti_collectLabelsText(cell.contentView, txt);
-            NSInteger mins = ti_parseMinutesFromText(txt);
-            if (mins >= 0) {
-                TI_setSleepTimerMinutes(mins);
-            }
-        }
-    }
-    %orig(tableView, indexPath);
-}
-
-%end
-
 static void ti_confirmFollowAction(void (^proceed)(void)) {
     UIViewController *top = ti_topViewController();
     if (!top) {
@@ -4060,11 +3888,11 @@ static void ti_applyBottomInsetToScrollViews(UIView *root, UIView *excludeView, 
 - (UIView *)ti_ensureTWImmortalFooterBar {
     UIView *existing = objc_getAssociatedObject(self, &ti_theaterFooterBarKey);
     if (existing) {
-        UILabel *badge = [existing viewWithTag:102];
-        if ([badge isKindOfClass:[UILabel class]]) {
+        UILabel *sleepLbl = [existing viewWithTag:103];
+        if ([sleepLbl isKindOfClass:[UILabel class]]) {
             NSInteger rem = TI_sleepTimerRemainingSeconds();
-            badge.text = (rem > 0) ? [NSString stringWithFormat:@"%ldm", (long)((rem + 59) / 60)] : @"";
-            badge.hidden = (rem <= 0);
+            sleepLbl.text = (rem > 0) ? [NSString stringWithFormat:@"%ldm", (long)((rem + 59) / 60)] : @"Sleep";
+            sleepLbl.textColor = (rem > 0) ? TI_colorPurple() : TI_colorTextPrimary();
         }
         return existing;
     }
@@ -4101,25 +3929,32 @@ static void ti_applyBottomInsetToScrollViews(UIView *root, UIView *excludeView, 
     titleLbl.translatesAutoresizingMaskIntoConstraints = NO;
     [tapRow addSubview:titleLbl];
 
-    UILabel *badge = [[UILabel alloc] init];
-    badge.tag = 102;
-    badge.font = [UIFont monospacedDigitSystemFontOfSize:12.5 weight:UIFontWeightSemibold];
-    badge.textColor = TI_colorPurple();
-    badge.translatesAutoresizingMaskIntoConstraints = NO;
-    NSInteger rem = TI_sleepTimerRemainingSeconds();
-    badge.text = (rem > 0) ? [NSString stringWithFormat:@"%ldm", (long)((rem + 59) / 60)] : @"";
-    badge.hidden = (rem <= 0);
-    [tapRow addSubview:badge];
+    UIControl *sleepBtn = [[UIControl alloc] init];
+    sleepBtn.translatesAutoresizingMaskIntoConstraints = NO;
+    sleepBtn.backgroundColor = TI_colorControl();
+    sleepBtn.layer.cornerRadius = 15.0;
+    [sleepBtn addTarget:self action:@selector(ti_openSleepTimerFromTheaterOptions) forControlEvents:UIControlEventTouchUpInside];
+    [container addSubview:sleepBtn];
 
-    UIImage *chevImg = nil;
+    UIImage *sleepImg = nil;
     if (@available(iOS 13.0, *)) {
-        chevImg = [UIImage systemImageNamed:@"chevron.right"];
+        sleepImg = [UIImage systemImageNamed:@"moon.zzz.fill"];
+        if (!sleepImg) sleepImg = [UIImage systemImageNamed:@"timer"];
     }
-    UIImageView *chev = [[UIImageView alloc] initWithImage:chevImg];
-    chev.tintColor = TI_colorTextSecondary();
-    chev.contentMode = UIViewContentModeScaleAspectFit;
-    chev.translatesAutoresizingMaskIntoConstraints = NO;
-    [tapRow addSubview:chev];
+    UIImageView *sleepIcon = [[UIImageView alloc] initWithImage:sleepImg];
+    sleepIcon.tintColor = TI_colorPurple();
+    sleepIcon.contentMode = UIViewContentModeScaleAspectFit;
+    sleepIcon.translatesAutoresizingMaskIntoConstraints = NO;
+    [sleepBtn addSubview:sleepIcon];
+
+    UILabel *sleepLbl = [[UILabel alloc] init];
+    sleepLbl.tag = 103;
+    sleepLbl.font = [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightSemibold];
+    NSInteger rem = TI_sleepTimerRemainingSeconds();
+    sleepLbl.text = (rem > 0) ? [NSString stringWithFormat:@"%ldm", (long)((rem + 59) / 60)] : @"Sleep";
+    sleepLbl.textColor = (rem > 0) ? TI_colorPurple() : TI_colorTextPrimary();
+    sleepLbl.translatesAutoresizingMaskIntoConstraints = NO;
+    [sleepBtn addSubview:sleepLbl];
 
     [self.view addSubview:container];
     [NSLayoutConstraint activateConstraints:@[
@@ -4134,7 +3969,7 @@ static void ti_applyBottomInsetToScrollViews(UIView *root, UIView *excludeView, 
 
         [tapRow.topAnchor constraintEqualToAnchor:sep.bottomAnchor],
         [tapRow.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
-        [tapRow.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
+        [tapRow.trailingAnchor constraintEqualToAnchor:sleepBtn.leadingAnchor constant:-10.0],
         [tapRow.bottomAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.bottomAnchor],
         [tapRow.heightAnchor constraintEqualToConstant:52.0],
 
@@ -4145,15 +3980,20 @@ static void ti_applyBottomInsetToScrollViews(UIView *root, UIView *excludeView, 
 
         [titleLbl.leadingAnchor constraintEqualToAnchor:icon.trailingAnchor constant:12.0],
         [titleLbl.centerYAnchor constraintEqualToAnchor:tapRow.centerYAnchor],
+        [titleLbl.trailingAnchor constraintLessThanOrEqualToAnchor:tapRow.trailingAnchor],
 
-        [badge.leadingAnchor constraintGreaterThanOrEqualToAnchor:titleLbl.trailingAnchor constant:8.0],
-        [badge.centerYAnchor constraintEqualToAnchor:tapRow.centerYAnchor],
-        [badge.trailingAnchor constraintEqualToAnchor:chev.leadingAnchor constant:-8.0],
+        [sleepBtn.centerYAnchor constraintEqualToAnchor:tapRow.centerYAnchor],
+        [sleepBtn.trailingAnchor constraintEqualToAnchor:container.trailingAnchor constant:-14.0],
+        [sleepBtn.heightAnchor constraintEqualToConstant:34.0],
 
-        [chev.trailingAnchor constraintEqualToAnchor:tapRow.trailingAnchor constant:-16.0],
-        [chev.centerYAnchor constraintEqualToAnchor:tapRow.centerYAnchor],
-        [chev.widthAnchor constraintEqualToConstant:14.0],
-        [chev.heightAnchor constraintEqualToConstant:14.0]
+        [sleepIcon.leadingAnchor constraintEqualToAnchor:sleepBtn.leadingAnchor constant:11.0],
+        [sleepIcon.centerYAnchor constraintEqualToAnchor:sleepBtn.centerYAnchor],
+        [sleepIcon.widthAnchor constraintEqualToConstant:16.0],
+        [sleepIcon.heightAnchor constraintEqualToConstant:16.0],
+
+        [sleepLbl.leadingAnchor constraintEqualToAnchor:sleepIcon.trailingAnchor constant:6.0],
+        [sleepLbl.trailingAnchor constraintEqualToAnchor:sleepBtn.trailingAnchor constant:-12.0],
+        [sleepLbl.centerYAnchor constraintEqualToAnchor:sleepBtn.centerYAnchor]
     ]];
 
     objc_setAssociatedObject(self, &ti_theaterFooterBarKey, container, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -4165,6 +4005,14 @@ static void ti_applyBottomInsetToScrollViews(UIView *root, UIView *excludeView, 
     UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:[TWImmortalSettingsViewController controller]];
     nav.modalPresentationStyle = UIModalPresentationPageSheet;
     [self presentViewController:nav animated:YES completion:nil];
+}
+
+%new
+- (void)ti_openSleepTimerFromTheaterOptions {
+    __weak typeof(self) weakSelf = self;
+    TI_presentSleepTimerSheetFromViewController(self, ^{
+        [weakSelf ti_ensureTWImmortalFooterBar];
+    });
 }
 
 %end

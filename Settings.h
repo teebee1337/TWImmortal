@@ -1,6 +1,6 @@
 #import <UIKit/UIKit.h>
 
-#define TI_VERSION                  @"1.4.8"
+#define TI_VERSION                  @"1.4.9"
 #define TI_GITHUB_URL               @"https://github.com/teebee1337/TWImmortal"
 #define TI_SUPPORT_URL              @"https://buymeacoffee.com/turkbro"
 
@@ -49,10 +49,8 @@
 #define kTIControlDURL              @"kTIControlDURL"              // Control D DoH endpoint URL
 #define kTICustomProxyAddress       @"kTICustomProxyAddress"       // Custom proxy address
 #define kTIUseCustomProxy           @"kTIUseCustomProxy"           // Toggle for custom proxy
-#define kTIUseSofiaProxy            @"kTIUseSofiaProxy"            // Optional built-in Sofia HTTP proxy (default: NO)
 
 #define TI_DEFAULT_CONTROLD_URL     @""
-#define TI_DEFAULT_PROXY            @"2.58.33.241:8888"            // Ad-free region proxy (Sofia, BG)
 
 void TI_setSleepTimerMinutes(NSInteger minutes);
 NSInteger TI_sleepTimerRemainingSeconds(void);

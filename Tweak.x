@@ -420,7 +420,7 @@ void TI_testActiveProxy(void (^completion)(BOOL ok, NSString *summary)) {
     NSString *proxyAddr = [TWImmortalSettings effectiveProxyAddress];
     NSDictionary *info = TIParseProxyAddress(proxyAddr);
     if (!info) {
-        finish(NO, @"No proxy or Control D route is enabled. Enable Sofia Proxy, Custom HTTP Proxy or Control D DoH first.");
+        finish(NO, @"No proxy or Control D route is enabled. Configure Custom HTTP Proxy or Control D DoH first.");
         return;
     }
 

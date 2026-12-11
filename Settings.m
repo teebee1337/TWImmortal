@@ -35,9 +35,6 @@
         NSString *custom = [[self stringForKey:kTICustomProxyAddress defaultValue:@""] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
         if (custom.length > 0) return custom;
     }
-    if ([self boolForKey:kTIUseSofiaProxy defaultValue:NO]) {
-        return TI_DEFAULT_PROXY;
-    }
     return @"";
 }
 
@@ -242,7 +239,7 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
         case 2: return @"Sleep timer pauses playback automatically. Disables raids and offline autoplay, and optionally forces Audio-Only streams.";
         case 3: return @"Automatically claims Twitch drop campaign rewards and community channel bonus points. Enables background audio playback.";
         case 4: return @"Eliminates short-form video feeds (reels, shorts, clips), stories tray, promos, and optional Recommended/Offline Following sections.";
-        case 5: return @"Manifest-only routing (never touches login, chat or video chunks). Built-in Sofia proxy is off by default; enable it or set your own HTTP proxy or Control D DoH URL.";
+        case 5: return @"Manifest-only routing (never touches login, chat or video chunks). Set your own HTTP/HTTPS proxy or Control D DoH endpoint routed through an ad-free Twitch region such as Bulgaria.";
         case 6: return [NSString stringWithFormat:@"TWImmortal v%@ for iOS 15 - 16 (Rootless).", TI_VERSION];
         default: return nil;
     }
@@ -255,7 +252,7 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
         case 2: return 7;
         case 3: return 4;
         case 4: return 4;
-        case 5: return 6;
+        case 5: return 5;
         case 6: return 7;
         default: return 0;
     }
@@ -280,7 +277,6 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
         if ([key isEqualToString:kTIAdBlockEnabled] ||
             [key isEqualToString:kTIProxyAdBlock] ||
             [key isEqualToString:kTIUseCustomProxy] ||
-            [key isEqualToString:kTIUseSofiaProxy] ||
             [key isEqualToString:kTIUseControlD]) {
             NSMutableIndexSet *sections = [NSMutableIndexSet indexSet];
             [sections addIndex:0];
@@ -326,13 +322,10 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
                     NSString *doh = [TWImmortalSettings effectiveControlDURL];
                     BOOL useCustom = [TWImmortalSettings boolForKey:kTIUseCustomProxy defaultValue:NO];
                     NSString *custom = [[TWImmortalSettings stringForKey:kTICustomProxyAddress defaultValue:@""] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-                    BOOL useSofia = [TWImmortalSettings boolForKey:kTIUseSofiaProxy defaultValue:NO];
                     if (useControlD && doh.length > 0) {
                         cell.detailTextLabel.text = @"Active: Control D DoH";
                     } else if (useCustom && custom.length > 0) {
                         cell.detailTextLabel.text = [NSString stringWithFormat:@"Active: Custom Proxy (%@)", custom];
-                    } else if (useSofia) {
-                        cell.detailTextLabel.text = @"Active: Built-in Sofia Proxy";
                     } else {
                         cell.detailTextLabel.text = @"No proxy set: configure one in Ad-Block Proxy below";
                         cell.detailTextLabel.textColor = [UIColor systemOrangeColor];
@@ -509,30 +502,26 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
         }
     } else if (indexPath.section == 5) {
         if (indexPath.row == 0) {
-            cell.textLabel.text = @"Use Built-in Sofia Proxy";
-            cell.detailTextLabel.text = @"Optional public BG proxy (2.58.33.241:8888); off by default";
-            cell.accessoryView = [self createSwitchWithKey:kTIUseSofiaProxy defaultValue:NO];
-        } else if (indexPath.row == 1) {
             cell.textLabel.text = @"Use Custom HTTP Proxy";
-            cell.detailTextLabel.text = @"Use your own HTTP/HTTPS proxy for stream manifests";
+            cell.detailTextLabel.text = @"Route stream manifests through your own proxy (try ad-free regions like Bulgaria)";
             cell.accessoryView = [self createSwitchWithKey:kTIUseCustomProxy defaultValue:NO];
-        } else if (indexPath.row == 2) {
+        } else if (indexPath.row == 1) {
             cell.selectionStyle = UITableViewCellSelectionStyleDefault;
             cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
             cell.textLabel.text = @"Custom Proxy Address";
             NSString *custom = [[TWImmortalSettings stringForKey:kTICustomProxyAddress defaultValue:@""] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
             cell.detailTextLabel.text = custom.length > 0 ? custom : @"Not set (tap to configure)";
-        } else if (indexPath.row == 3) {
+        } else if (indexPath.row == 2) {
             cell.textLabel.text = @"Control D DoH (Optional)";
             cell.detailTextLabel.text = @"Prioritize your Control D DoH endpoint before HTTP proxy";
             cell.accessoryView = [self createSwitchWithKey:kTIUseControlD defaultValue:NO];
-        } else if (indexPath.row == 4) {
+        } else if (indexPath.row == 3) {
             cell.selectionStyle = UITableViewCellSelectionStyleDefault;
             cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
             cell.textLabel.text = @"Control D DoH URL";
             NSString *doh = [TWImmortalSettings effectiveControlDURL];
             cell.detailTextLabel.text = doh.length > 0 ? doh : @"Not set (tap to configure)";
-        } else if (indexPath.row == 5) {
+        } else if (indexPath.row == 4) {
             cell.selectionStyle = UITableViewCellSelectionStyleDefault;
             cell.textLabel.text = self.testingProxy ? @"Testing Active Proxy..." : @"Test Active Proxy / DoH";
             cell.textLabel.textColor = TI_colorPurple();
@@ -579,11 +568,11 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
     if (indexPath.section == 2 && indexPath.row == 0) {
         [self promptSleepTimer];
-    } else if (indexPath.section == 5 && indexPath.row == 2) {
+    } else if (indexPath.section == 5 && indexPath.row == 1) {
         [self promptCustomProxy];
-    } else if (indexPath.section == 5 && indexPath.row == 4) {
+    } else if (indexPath.section == 5 && indexPath.row == 3) {
         [self promptControlDURL];
-    } else if (indexPath.section == 5 && indexPath.row == 5) {
+    } else if (indexPath.section == 5 && indexPath.row == 4) {
         [self testActiveProxyRow];
     } else if (indexPath.section == 6 && indexPath.row == 1) {
         [self shareDebugLogFromIndexPath:indexPath];
@@ -628,7 +617,7 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
 - (void)promptControlDURL {
     NSString *current = [TWImmortalSettings effectiveControlDURL];
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Control D DoH URL"
-                                                                   message:@"Enter your Control D DNS-over-HTTPS endpoint URL (leave blank to clear):"
+                                                                   message:@"Enter your Control D DNS-over-HTTPS endpoint URL (route Twitch through an ad-free region like Bulgaria). Leave blank to clear:"
                                                             preferredStyle:UIAlertControllerStyleAlert];
     [alert addTextFieldWithConfigurationHandler:^(UITextField * _Nonnull textField) {
         textField.text = current;
@@ -660,11 +649,11 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
 - (void)promptCustomProxy {
     NSString *current = [TWImmortalSettings stringForKey:kTICustomProxyAddress defaultValue:@""];
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Custom Proxy Address"
-                                                                   message:@"Enter HTTP/HTTPS proxy in host:port or user:pass@host:port format (leave blank to clear):"
+                                                                   message:@"Enter an HTTP/HTTPS proxy in host:port or user:pass@host:port format (try an ad-free Twitch region like Bulgaria). Leave blank to clear:"
                                                             preferredStyle:UIAlertControllerStyleAlert];
     [alert addTextFieldWithConfigurationHandler:^(UITextField * _Nonnull textField) {
         textField.text = current;
-        textField.placeholder = @"e.g. 2.58.33.241:8888";
+        textField.placeholder = @"e.g. proxy.example.com:8888";
         textField.clearButtonMode = UITextFieldViewModeWhileEditing;
     }];
     [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
@@ -672,7 +661,7 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
         NSString *newAddr = [alert.textFields.firstObject.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
         if (newAddr.length > 0 && !TI_isValidProxyAddress(newAddr)) {
             UIAlertController *err = [UIAlertController alertControllerWithTitle:@"Invalid Proxy Address"
-                                                                         message:@"Enter host:port or user:pass@host:port (for example 2.58.33.241:8888)."
+                                                                         message:@"Enter host:port or user:pass@host:port (for example proxy.example.com:8888)."
                                                                   preferredStyle:UIAlertControllerStyleAlert];
             [err addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
             [self presentViewController:err animated:YES completion:nil];
@@ -691,7 +680,7 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
 - (void)testActiveProxyRow {
     if (self.testingProxy) return;
     self.testingProxy = YES;
-    NSIndexPath *testRow = [NSIndexPath indexPathForRow:5 inSection:5];
+    NSIndexPath *testRow = [NSIndexPath indexPathForRow:4 inSection:5];
     [self.tableView reloadRowsAtIndexPaths:@[testRow] withRowAnimation:UITableViewRowAnimationNone];
     __weak typeof(self) weakSelf = self;
     TI_testActiveProxy(^(BOOL ok, NSString *summary) {

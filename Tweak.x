@@ -641,9 +641,8 @@ static NSError *ti_manifestError(NSData *data, NSURLResponse *response, NSError 
     request.URL = components.URL;
     
     BOOL adblockEnabled = [TWImmortalSettings boolForKey:kTIAdBlockEnabled defaultValue:YES];
-    BOOL proxyEnabled = [TWImmortalSettings boolForKey:kTIProxyAdBlock defaultValue:NO];
     
-    if (!adblockEnabled || !proxyEnabled) {
+    if (!adblockEnabled) {
         NSURLSession *directSession = [NSURLSession sharedSession];
         [[directSession dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
             error = ti_manifestError(data, response, error);
@@ -763,13 +762,12 @@ static TIAssetResourceLoaderDelegate *tiResourceLoaderDelegate = nil;
 - (instancetype)initWithURL:(NSURL *)URL options:(NSDictionary<NSString *, id> *)options {
     NSString *urlStr = URL.absoluteString;
     BOOL adblockEnabled = [TWImmortalSettings boolForKey:kTIAdBlockEnabled defaultValue:YES];
-    BOOL proxyEnabled = [TWImmortalSettings boolForKey:kTIProxyAdBlock defaultValue:NO];
     BOOL audioOnlyEnabled = [TWImmortalSettings boolForKey:kTIAudioOnlyMode defaultValue:NO];
     BOOL hasControlD = [TWImmortalSettings boolForKey:kTIUseControlD defaultValue:NO] && [TWImmortalSettings effectiveControlDURL].length > 0;
     BOOL hasHTTPProxy = [TWImmortalSettings effectiveProxyAddress].length > 0;
     BOOL hasProxyRoute = hasControlD || hasHTTPProxy;
     
-    if (((adblockEnabled && proxyEnabled && hasProxyRoute) || audioOnlyEnabled) && [urlStr containsString:@".m3u8"] && [urlStr containsString:@"usher.ttvnw.net"]) {
+    if (((adblockEnabled && hasProxyRoute) || audioOnlyEnabled) && [urlStr containsString:@".m3u8"] && [urlStr containsString:@"usher.ttvnw.net"]) {
         NSURLComponents *comps = [NSURLComponents componentsWithURL:URL resolvingAgainstBaseURL:NO];
         comps.scheme = @"ti-stream";
         URL = comps.URL;

@@ -234,7 +234,7 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
     switch (section) {
-        case 0: return @"Routes stream manifest through an ad-free region proxy to eliminate pre-roll and mid-roll stream ads without stream interruptions.";
+        case 0: return @"Blocks feed/headliner ads, client VAST overlays, update popups and Turbo upsells. Configure Control D DoH or an HTTP proxy below to block live stream video ads.";
         case 1: return @"Removes chat clutter, header extension buttons, subscribe/bits buttons, clip icon, rules/mature gates, and keeps mod-deleted messages.";
         case 2: return @"Sleep timer pauses playback automatically. Disables raids and offline autoplay, and optionally forces Audio-Only streams.";
         case 3: return @"Automatically claims Twitch drop campaign rewards and community channel bonus points. Enables background audio playback.";
@@ -247,7 +247,7 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
     switch (section) {
-        case 0: return 6;
+        case 0: return 5;
         case 1: return 10;
         case 2: return 7;
         case 3: return 4;
@@ -275,13 +275,9 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
         [feedback impactOccurred];
         
         if ([key isEqualToString:kTIAdBlockEnabled] ||
-            [key isEqualToString:kTIProxyAdBlock] ||
             [key isEqualToString:kTIUseCustomProxy] ||
             [key isEqualToString:kTIUseControlD]) {
-            NSMutableIndexSet *sections = [NSMutableIndexSet indexSet];
-            [sections addIndex:0];
-            [sections addIndex:5];
-            [self.tableView reloadSections:sections withRowAnimation:UITableViewRowAnimationAutomatic];
+            [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:5] withRowAnimation:UITableViewRowAnimationAutomatic];
         }
     }
 }
@@ -311,45 +307,22 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
                 cell.detailTextLabel.text = @"Enable complete ad-blocking engine";
                 cell.accessoryView = [self createSwitchWithKey:kTIAdBlockEnabled defaultValue:YES];
                 break;
-            case 1: {
-                cell.textLabel.text = @"Stream Video Ads (Proxy)";
-                BOOL masterOn = [TWImmortalSettings boolForKey:kTIAdBlockEnabled defaultValue:YES];
-                BOOL proxyOn = [TWImmortalSettings boolForKey:kTIProxyAdBlock defaultValue:NO];
-                if (!masterOn || !proxyOn) {
-                    cell.detailTextLabel.text = @"Off by default (configure proxy or DoH below)";
-                } else {
-                    BOOL useControlD = [TWImmortalSettings boolForKey:kTIUseControlD defaultValue:NO];
-                    NSString *doh = [TWImmortalSettings effectiveControlDURL];
-                    BOOL useCustom = [TWImmortalSettings boolForKey:kTIUseCustomProxy defaultValue:NO];
-                    NSString *custom = [[TWImmortalSettings stringForKey:kTICustomProxyAddress defaultValue:@""] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-                    if (useControlD && doh.length > 0) {
-                        cell.detailTextLabel.text = @"Active: Control D DoH";
-                    } else if (useCustom && custom.length > 0) {
-                        cell.detailTextLabel.text = [NSString stringWithFormat:@"Active: Custom Proxy (%@)", custom];
-                    } else {
-                        cell.detailTextLabel.text = @"No proxy set: configure one in Ad-Block Proxy below";
-                        cell.detailTextLabel.textColor = [UIColor systemOrangeColor];
-                    }
-                }
-                cell.accessoryView = [self createSwitchWithKey:kTIProxyAdBlock defaultValue:NO];
-                break;
-            }
-            case 2:
+            case 1:
                 cell.textLabel.text = @"Feed & Headliner Ads";
                 cell.detailTextLabel.text = @"Hide promoted streams and feed banners";
                 cell.accessoryView = [self createSwitchWithKey:kTIFeedAds defaultValue:YES];
                 break;
-            case 3:
+            case 2:
                 cell.textLabel.text = @"Client VAST Ads";
                 cell.detailTextLabel.text = @"Block client-side ad player overlay";
                 cell.accessoryView = [self createSwitchWithKey:kTIClientAds defaultValue:YES];
                 break;
-            case 4:
+            case 3:
                 cell.textLabel.text = @"Block Update Popups";
                 cell.detailTextLabel.text = @"Suppress Twitch app update and deprecation prompts";
                 cell.accessoryView = [self createSwitchWithKey:kTIBlockUpdateNag defaultValue:YES];
                 break;
-            case 5:
+            case 4:
                 cell.textLabel.text = @"Hide Turbo Upsells & Icon";
                 cell.detailTextLabel.text = @"Hide top-bar Turbo icon, Account Menu row and upsell banners";
                 cell.accessoryView = [self createSwitchWithKey:kTIHideTurbo defaultValue:NO];
@@ -502,25 +475,25 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
         }
     } else if (indexPath.section == 5) {
         if (indexPath.row == 0) {
-            cell.textLabel.text = @"Use Custom HTTP Proxy";
-            cell.detailTextLabel.text = @"Route stream manifests through your own proxy (try ad-free regions like Bulgaria)";
-            cell.accessoryView = [self createSwitchWithKey:kTIUseCustomProxy defaultValue:NO];
-        } else if (indexPath.row == 1) {
-            cell.selectionStyle = UITableViewCellSelectionStyleDefault;
-            cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
-            cell.textLabel.text = @"Custom Proxy Address";
-            NSString *custom = [[TWImmortalSettings stringForKey:kTICustomProxyAddress defaultValue:@""] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-            cell.detailTextLabel.text = custom.length > 0 ? custom : @"Not set (tap to configure)";
-        } else if (indexPath.row == 2) {
-            cell.textLabel.text = @"Control D DoH (Optional)";
-            cell.detailTextLabel.text = @"Prioritize your Control D DoH endpoint before HTTP proxy";
+            cell.textLabel.text = @"Control D DoH";
+            cell.detailTextLabel.text = @"Prioritized first; route Twitch through an ad-free region like Bulgaria";
             cell.accessoryView = [self createSwitchWithKey:kTIUseControlD defaultValue:NO];
-        } else if (indexPath.row == 3) {
+        } else if (indexPath.row == 1) {
             cell.selectionStyle = UITableViewCellSelectionStyleDefault;
             cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
             cell.textLabel.text = @"Control D DoH URL";
             NSString *doh = [TWImmortalSettings effectiveControlDURL];
             cell.detailTextLabel.text = doh.length > 0 ? doh : @"Not set (tap to configure)";
+        } else if (indexPath.row == 2) {
+            cell.textLabel.text = @"Custom HTTP Proxy";
+            cell.detailTextLabel.text = @"Fallback HTTP/HTTPS proxy for stream manifests (try ad-free regions like Bulgaria)";
+            cell.accessoryView = [self createSwitchWithKey:kTIUseCustomProxy defaultValue:NO];
+        } else if (indexPath.row == 3) {
+            cell.selectionStyle = UITableViewCellSelectionStyleDefault;
+            cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+            cell.textLabel.text = @"Custom Proxy Address";
+            NSString *custom = [[TWImmortalSettings stringForKey:kTICustomProxyAddress defaultValue:@""] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+            cell.detailTextLabel.text = custom.length > 0 ? custom : @"Not set (tap to configure)";
         } else if (indexPath.row == 4) {
             cell.selectionStyle = UITableViewCellSelectionStyleDefault;
             cell.textLabel.text = self.testingProxy ? @"Testing Active Proxy..." : @"Test Active Proxy / DoH";
@@ -569,9 +542,9 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
     if (indexPath.section == 2 && indexPath.row == 0) {
         [self promptSleepTimer];
     } else if (indexPath.section == 5 && indexPath.row == 1) {
-        [self promptCustomProxy];
-    } else if (indexPath.section == 5 && indexPath.row == 3) {
         [self promptControlDURL];
+    } else if (indexPath.section == 5 && indexPath.row == 3) {
+        [self promptCustomProxy];
     } else if (indexPath.section == 5 && indexPath.row == 4) {
         [self testActiveProxyRow];
     } else if (indexPath.section == 6 && indexPath.row == 1) {
@@ -638,13 +611,7 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
         }
         [TWImmortalSettings setString:normalized forKey:kTIControlDURL];
         [TWImmortalSettings setBool:(normalized.length > 0) forKey:kTIUseControlD];
-        if (normalized.length > 0) {
-            [TWImmortalSettings setBool:YES forKey:kTIProxyAdBlock];
-        }
-        NSMutableIndexSet *sections = [NSMutableIndexSet indexSet];
-        [sections addIndex:0];
-        [sections addIndex:5];
-        [self.tableView reloadSections:sections withRowAnimation:UITableViewRowAnimationAutomatic];
+        [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:5] withRowAnimation:UITableViewRowAnimationAutomatic];
     }]];
     [self presentViewController:alert animated:YES completion:nil];
 }
@@ -672,13 +639,7 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
         }
         [TWImmortalSettings setString:(newAddr ?: @"") forKey:kTICustomProxyAddress];
         [TWImmortalSettings setBool:(newAddr.length > 0) forKey:kTIUseCustomProxy];
-        if (newAddr.length > 0) {
-            [TWImmortalSettings setBool:YES forKey:kTIProxyAdBlock];
-        }
-        NSMutableIndexSet *sections = [NSMutableIndexSet indexSet];
-        [sections addIndex:0];
-        [sections addIndex:5];
-        [self.tableView reloadSections:sections withRowAnimation:UITableViewRowAnimationAutomatic];
+        [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:5] withRowAnimation:UITableViewRowAnimationAutomatic];
     }]];
     [self presentViewController:alert animated:YES completion:nil];
 }

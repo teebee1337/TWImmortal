@@ -1,0 +1,3744 @@
+#import <UIKit/UIKit.h>
+#import <Foundation/Foundation.h>
+#import <AVFoundation/AVFoundation.h>
+#import <AVKit/AVKit.h>
+#import <AudioToolbox/AudioToolbox.h>
+#import <objc/runtime.h>
+#import <objc/message.h>
+#import <os/log.h>
+#import <Network/Network.h>
+#import <Security/Security.h>
+#import <arpa/inet.h>
+#import "Settings.h"
+#import "DropsManager.h"
+
+#define TI_LOG(fmt, ...) os_log(OS_LOG_DEFAULT, "[TWImmortal] " fmt, ##__VA_ARGS__)
+
+static void ti_log(NSString *format, ...) {
+    va_list args;
+    va_start(args, format);
+    NSString *msg = [[NSString alloc] initWithFormat:format arguments:args];
+    va_end(args);
+    
+    NSLog(@"[TWImmortal] %@", msg);
+    if (![TWImmortalSettings boolForKey:kTIDebugLogging defaultValue:NO]) return;
+    
+    @try {
+        NSString *docDir = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+        if (docDir) {
+            NSString *path = [docDir stringByAppendingPathComponent:@"twimmortal.log"];
+            NSString *entry = [NSString stringWithFormat:@"%@ %@\n", [NSDate date], msg];
+            NSDictionary *attrs = [[NSFileManager defaultManager] attributesOfItemAtPath:path error:nil];
+            unsigned long long fileSize = [attrs fileSize];
+            if (!attrs || fileSize > (200 * 1024)) {
+                [[NSFileManager defaultManager] createFileAtPath:path contents:[entry dataUsingEncoding:NSUTF8StringEncoding] attributes:nil];
+            } else {
+                NSFileHandle *fh = [NSFileHandle fileHandleForWritingAtPath:path];
+                [fh seekToEndOfFile];
+                [fh writeData:[entry dataUsingEncoding:NSUTF8StringEncoding]];
+                [fh closeFile];
+            }
+        }
+    } @catch (id ex) {}
+}
+
+@interface AppUpdatePromptViewController : UIViewController
+@end
+
+@interface _TtC6Twitch29AppUpdatePromptViewController : UIViewController
+@end
+
+@interface _TtC6Twitch33EvolveFeedMaxWatchtimeOverlayView : UIView
+@end
+
+@interface _TtC6Twitch25AccountMenuViewController : UIViewController
+@end
+
+@interface _TtC6Twitch23FollowingViewController : UIViewController
+@end
+
+@interface _TtC6Twitch29StoryViewerListViewController : UIViewController
+@end
+
+@interface _TtC6Twitch23StoryListViewController : UIViewController
+@end
+
+@interface _TtC6Twitch37FeaturedClipsCollectionViewController : UIViewController
+@end
+
+@interface _TtC6Twitch29ClipsCollectionViewController : UIViewController
+@end
+
+@interface _TtC6Twitch27DiscoveryFeedViewController : UIViewController
+@end
+
+@interface _TtC6Twitch30DiscoveryFeedTabViewController : UIViewController
+@end
+
+@interface _TtC6Twitch41DiscoveryFeedShelfContainerViewController : UIViewController
+@end
+
+@interface _TtC6Twitch30FeaturedClipsProfileExperiment : NSObject
++ (BOOL)isEnabled;
+@end
+
+@interface _TtC6Twitch36FeaturedClipsCoverCollectionViewCell : UICollectionViewCell
+@end
+
+@interface _TtC6Twitch18ClipsFeedEmptyView : UIView
+@end
+
+@interface StoryCreatorHomeCalloutView : UIView
+@end
+
+@interface StoryViewerBannerView : UIView
+@end
+
+@interface StoryCreatorBannerView : UIView
+@end
+
+@interface RCTViewComponentView : UIView
+@end
+
+@interface RCTWebSocketModule : NSObject
+@end
+
+@interface TWChatController : NSObject
+@end
+
+@interface TWChatRaidContainer : NSObject
+@end
+
+@interface _TtC6Twitch8ChatRaid : NSObject
+@end
+
+@interface _TtC6Twitch15ChatRaidManager : NSObject
+@end
+
+@interface _TtC6Twitch25ChannelChatViewController : UIViewController
+@end
+
+@interface _TtC6Twitch28TheaterPlaybackUICoordinator : NSObject
+@end
+
+@interface TWTwitchGenericPubSubListener : NSObject
+@end
+
+@interface _TtCC6Twitch21ChannelPointsAnimator11OverlayView : UIView
+@end
+
+@interface _TtC6Apollo16URLSessionClient : NSObject
+@end
+
+@interface _TtC6Twitch15ChatToolbarView : UIView
+@end
+
+@interface _TtC6Twitch27ChatToolbarExtensionsButton : UIView
+@end
+
+@interface TWChatToolbarExtensionButtonImpl : UIView
+@end
+
+@interface TWTheaterPlayerRecommendationsView : UIView
+- (void)stopCountdown;
+- (void)didTapCancel:(id)sender;
+@end
+
+@interface _TtC6Twitch18AutoplayController : NSObject
+@end
+
+@interface TWHLSResource : NSObject
+@end
+
+@interface _TtC6Twitch31TheaterVideoContentMetadataView : UIView
+- (void)followButtonPressed;
+@end
+
+@interface _TtC6Twitch15ProfileInfoView : UIView
+- (void)followButtonTapped;
+@end
+
+@interface _TtCC6Twitch34LeaderboardTopTabBarViewController10FooterView : UIView
+@end
+
+@interface _TtC6Twitch25SimpleSheetViewController : UIViewController
+- (void)handleButton:(id)sender;
+@end
+
+@interface _TtC6Twitch30ChannelChatRulesViewController : _TtC6Twitch25SimpleSheetViewController
+@end
+
+@interface _TtC6Twitch16ChatRulesManager : NSObject
+- (id)initWithChannelID:(unsigned int)channelID;
+- (void)fetchChatRulesIfNeeded;
+@end
+
+@interface _TtC6Twitch35TheaterOptionsHostingViewController : UIViewController
+- (UIView *)ti_ensureTWImmortalFooterBar;
+- (void)ti_openSettingsFromTheaterOptions;
+@end
+
+@interface _TtC6Twitch31MatureContentFlaggingBannerView : UIView
+@end
+
+@interface _TtC6Twitch24MatureContentWarningView : UIView
+@end
+
+@interface _TtC6Twitch31ChannelChatConnectionController : NSObject
+@end
+
+@interface _TtC12TwitchCoreUI25ActionSheetViewController : UIViewController
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView;
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section;
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath;
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath;
+@end
+
+@interface TWTwitchChatAdapter : NSObject
+@end
+
+// ─── Proxy Parser & Resource Loader ──────────────────────────────────────────
+
+static NSDictionary *TIParseProxyAddress(NSString *address) {
+    if (!address.length) return nil;
+    NSString *normalized = address;
+    if (![normalized hasPrefix:@"http://"] && ![normalized hasPrefix:@"https://"]) {
+        normalized = [@"http://" stringByAppendingString:normalized];
+    }
+    NSURL *url = [NSURL URLWithString:normalized];
+    if (!url.host) return nil;
+    NSNumber *port = url.port ?: @8888;
+    return @{
+        @"host" : url.host,
+        @"port" : port,
+        @"user" : url.user ?: @"",
+        @"pass" : url.password ?: @""
+    };
+}
+
+@interface TIAssetResourceLoaderDelegate : NSObject <AVAssetResourceLoaderDelegate>
+@end
+
+static NSData *ti_filterAudioOnlyManifest(NSData *data) {
+    if (!data.length || ![TWImmortalSettings boolForKey:kTIAudioOnlyMode defaultValue:NO]) {
+        return data;
+    }
+    NSString *text = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+    if (!text.length || ![text containsString:@"audio_only"]) {
+        return data;
+    }
+    NSArray<NSString *> *lines = [text componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]];
+    NSMutableArray<NSString *> *outLines = [NSMutableArray array];
+    NSString *audioMediaLine = nil;
+    NSString *audioStreamInf = nil;
+    NSString *audioStreamURL = nil;
+
+    for (NSUInteger i = 0; i < lines.count; i++) {
+        NSString *line = lines[i];
+        if ([line hasPrefix:@"#EXTM3U"] || [line hasPrefix:@"#EXT-X-TWITCH-"]) {
+            [outLines addObject:line];
+        } else if ([line hasPrefix:@"#EXT-X-MEDIA:"] && [line containsString:@"audio_only"]) {
+            audioMediaLine = line;
+        } else if ([line hasPrefix:@"#EXT-X-STREAM-INF:"] && [line containsString:@"audio_only"]) {
+            audioStreamInf = line;
+            if (i + 1 < lines.count && lines[i + 1].length > 0 && ![lines[i + 1] hasPrefix:@"#"]) {
+                audioStreamURL = lines[i + 1];
+            }
+        }
+    }
+
+    if (audioStreamInf && audioStreamURL) {
+        if (audioMediaLine) [outLines addObject:audioMediaLine];
+        [outLines addObject:audioStreamInf];
+        [outLines addObject:audioStreamURL];
+        NSString *filtered = [[outLines componentsJoinedByString:@"\n"] stringByAppendingString:@"\n"];
+        NSData *outData = [filtered dataUsingEncoding:NSUTF8StringEncoding];
+        if (outData.length) return outData;
+    }
+    return data;
+}
+
+static NSMutableDictionary<NSString *, NSDictionary *> *ti_dohCache = nil;
+
+static dispatch_queue_t ti_dohQueue(void) {
+    static dispatch_queue_t q;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        q = dispatch_queue_create("com.turkbro.twimmortal.doh", DISPATCH_QUEUE_SERIAL);
+    });
+    return q;
+}
+
+static NSData *ti_buildDNSQueryA(NSString *host) {
+    NSMutableData *pkt = [NSMutableData dataWithCapacity:64];
+    uint16_t hdr[6] = { htons(0x1234), htons(0x0100), htons(1), 0, 0, 0 };
+    [pkt appendBytes:hdr length:12];
+    for (NSString *label in [host componentsSeparatedByString:@"."]) {
+        NSData *ld = [label dataUsingEncoding:NSUTF8StringEncoding];
+        if (!ld.length || ld.length > 63) return nil;
+        uint8_t lenByte = (uint8_t)ld.length;
+        [pkt appendBytes:&lenByte length:1];
+        [pkt appendData:ld];
+    }
+    uint8_t zero = 0;
+    [pkt appendBytes:&zero length:1];
+    uint16_t tail[2] = { htons(1), htons(1) }; // QTYPE=A, QCLASS=IN
+    [pkt appendBytes:tail length:4];
+    return pkt;
+}
+
+static NSUInteger ti_skipDNSName(const uint8_t *buf, NSUInteger len, NSUInteger off) {
+    while (off < len) {
+        uint8_t l = buf[off];
+        if (l == 0) return off + 1;
+        if ((l & 0xC0) == 0xC0) return off + 2;
+        off += 1 + l;
+    }
+    return len;
+}
+
+static NSString *ti_parseDNSResponseA(NSData *resp, uint32_t *outTTL) {
+    if (resp.length < 12) return nil;
+    const uint8_t *b = (const uint8_t *)resp.bytes;
+    NSUInteger len = resp.length;
+    uint16_t qdcount = ((uint16_t)b[4] << 8) | b[5];
+    uint16_t ancount = ((uint16_t)b[6] << 8) | b[7];
+    NSUInteger off = 12;
+    for (uint16_t i = 0; i < qdcount && off < len; i++) {
+        off = ti_skipDNSName(b, len, off) + 4;
+    }
+    for (uint16_t i = 0; i < ancount && off + 10 <= len; i++) {
+        off = ti_skipDNSName(b, len, off);
+        if (off + 10 > len) break;
+        uint16_t rtype = ((uint16_t)b[off] << 8) | b[off + 1];
+        uint32_t ttl = ((uint32_t)b[off + 4] << 24) | ((uint32_t)b[off + 5] << 16) | ((uint32_t)b[off + 6] << 8) | b[off + 7];
+        uint16_t rdlen = ((uint16_t)b[off + 8] << 8) | b[off + 9];
+        off += 10;
+        if (off + rdlen > len) break;
+        if (rtype == 1 && rdlen == 4) {
+            char ipBuf[INET_ADDRSTRLEN] = {0};
+            if (inet_ntop(AF_INET, b + off, ipBuf, sizeof(ipBuf))) {
+                if (outTTL) *outTTL = ttl;
+                return [NSString stringWithUTF8String:ipBuf];
+            }
+        }
+        off += rdlen;
+    }
+    return nil;
+}
+
+static void ti_resolveHostViaControlD(NSString *host, NSString *dohURL, void (^completion)(NSString *ipv4)) {
+    if (!host.length || !dohURL.length) {
+        completion(nil);
+        return;
+    }
+    NSString *cacheKey = [NSString stringWithFormat:@"%@|%@", dohURL, host];
+    dispatch_async(ti_dohQueue(), ^{
+        if (!ti_dohCache) ti_dohCache = [NSMutableDictionary dictionary];
+        NSDictionary *cached = ti_dohCache[cacheKey];
+        if (cached && [cached[@"exp"] doubleValue] > [NSDate timeIntervalSinceReferenceDate]) {
+            completion(cached[@"ip"]);
+            return;
+        }
+        NSData *dnsQuery = ti_buildDNSQueryA(host);
+        NSURL *url = [NSURL URLWithString:dohURL];
+        if (!dnsQuery || !url) {
+            completion(nil);
+            return;
+        }
+        NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url];
+        req.HTTPMethod = @"POST";
+        req.HTTPBody = dnsQuery;
+        req.timeoutInterval = 4.0;
+        [req setValue:@"application/dns-message" forHTTPHeaderField:@"Content-Type"];
+        [req setValue:@"application/dns-message" forHTTPHeaderField:@"Accept"];
+
+        NSURLSessionConfiguration *cfg = [NSURLSessionConfiguration ephemeralSessionConfiguration];
+        cfg.timeoutIntervalForRequest = 4.0;
+        cfg.timeoutIntervalForResource = 5.0;
+        NSURLSession *sess = [NSURLSession sessionWithConfiguration:cfg];
+        [[sess dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+            [sess finishTasksAndInvalidate];
+            if (error || !data.length) {
+                completion(nil);
+                return;
+            }
+            uint32_t ttl = 30;
+            NSString *ip = ti_parseDNSResponseA(data, &ttl);
+            if (ip.length) {
+                uint32_t clamped = MIN(MAX(ttl, (uint32_t)10), (uint32_t)60);
+                NSTimeInterval exp = [NSDate timeIntervalSinceReferenceDate] + clamped;
+                dispatch_async(ti_dohQueue(), ^{
+                    ti_dohCache[cacheKey] = @{@"ip": ip, @"exp": @(exp)};
+                });
+            }
+            completion(ip);
+        }] resume];
+    });
+}
+
+static NSData *ti_decodeChunkedHTTPBody(NSData *raw) {
+    NSMutableData *out = [NSMutableData dataWithCapacity:raw.length];
+    const uint8_t *b = (const uint8_t *)raw.bytes;
+    NSUInteger len = raw.length;
+    NSUInteger pos = 0;
+    while (pos < len) {
+        NSUInteger lineEnd = pos;
+        while (lineEnd + 1 < len && !(b[lineEnd] == '\r' && b[lineEnd + 1] == '\n')) {
+            lineEnd++;
+        }
+        if (lineEnd + 1 >= len) break;
+        NSString *hexStr = [[NSString alloc] initWithBytes:b + pos length:(lineEnd - pos) encoding:NSASCIIStringEncoding];
+        NSRange semi = [hexStr rangeOfString:@";"];
+        if (semi.location != NSNotFound) hexStr = [hexStr substringToIndex:semi.location];
+        unsigned long chunkLen = strtoul(hexStr.UTF8String ?: "0", NULL, 16);
+        pos = lineEnd + 2;
+        if (chunkLen == 0) break;
+        if (pos + chunkLen > len) {
+            [out appendBytes:b + pos length:(len - pos)];
+            break;
+        }
+        [out appendBytes:b + pos length:chunkLen];
+        pos += chunkLen + 2;
+    }
+    return out;
+}
+
+static void ti_fetchHTTPSViaIP(NSURLRequest *request, NSString *ipv4, void (^completion)(NSData *body, NSError *error)) {
+    NSURL *url = request.URL;
+    NSString *host = url.host;
+    if (!host.length || !ipv4.length) {
+        completion(nil, [NSError errorWithDomain:@"TWImmortal" code:-1 userInfo:nil]);
+        return;
+    }
+
+    NSString *path = url.path.length ? url.path : @"/";
+    if (url.query.length) path = [path stringByAppendingFormat:@"?%@", url.query];
+
+    NSMutableString *httpReq = [NSMutableString stringWithFormat:@"GET %@ HTTP/1.1\r\nHost: %@\r\nConnection: close\r\nAccept-Encoding: identity\r\n", path, host];
+    NSDictionary *hdrs = request.allHTTPHeaderFields;
+    for (NSString *k in hdrs) {
+        NSString *lk = k.lowercaseString;
+        if ([lk isEqualToString:@"host"] || [lk isEqualToString:@"connection"] || [lk isEqualToString:@"accept-encoding"]) continue;
+        [httpReq appendFormat:@"%@: %@\r\n", k, hdrs[k]];
+    }
+    [httpReq appendString:@"\r\n"];
+    NSData *reqData = [httpReq dataUsingEncoding:NSUTF8StringEncoding];
+
+    nw_parameters_configure_protocol_block_t tlsBlock = ^(nw_protocol_options_t tls_options) {
+        sec_protocol_options_t sec_opts = nw_tls_copy_sec_protocol_options(tls_options);
+        sec_protocol_options_set_tls_server_name(sec_opts, host.UTF8String);
+    };
+    nw_parameters_t params = nw_parameters_create_secure_tcp(tlsBlock, NW_PARAMETERS_DEFAULT_CONFIGURATION);
+    nw_endpoint_t endpoint = nw_endpoint_create_host(ipv4.UTF8String, "443");
+    nw_connection_t conn = nw_connection_create(endpoint, params);
+    dispatch_queue_t q = dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0);
+    nw_connection_set_queue(conn, q);
+
+    __block BOOL finished = NO;
+    __block NSMutableData *recvBuf = [NSMutableData data];
+    __block dispatch_source_t timeoutTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, q);
+
+    __block void (^readLoop)(void) = nil;
+    __weak void (^weakReadLoop)(void) = nil;
+
+    void (^finishOnce)(NSData *, NSError *) = ^(NSData *body, NSError *err) {
+        if (finished) return;
+        finished = YES;
+        readLoop = nil;
+        if (timeoutTimer) {
+            dispatch_source_cancel(timeoutTimer);
+            timeoutTimer = nil;
+        }
+        nw_connection_cancel(conn);
+        completion(body, err);
+    };
+
+    dispatch_source_set_timer(timeoutTimer, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5 * NSEC_PER_SEC)), DISPATCH_TIME_FOREVER, 0);
+    dispatch_source_set_event_handler(timeoutTimer, ^{
+        finishOnce(nil, [NSError errorWithDomain:@"TWImmortal" code:-2 userInfo:@{NSLocalizedDescriptionKey: @"Control D TLS timeout"}]);
+    });
+    dispatch_resume(timeoutTimer);
+
+    readLoop = ^{
+        nw_connection_receive(conn, 1, 65536, ^(dispatch_data_t content, nw_content_context_t context, bool is_complete, nw_error_t recv_err) {
+            if (content) {
+                [recvBuf appendData:(NSData *)content];
+            }
+            if (recv_err) {
+                finishOnce(nil, [NSError errorWithDomain:@"TWImmortal" code:-3 userInfo:nil]);
+                return;
+            }
+            if (is_complete) {
+                NSData *sep = [@"\r\n\r\n" dataUsingEncoding:NSASCIIStringEncoding];
+                NSRange r = [recvBuf rangeOfData:sep options:0 range:NSMakeRange(0, recvBuf.length)];
+                if (r.location == NSNotFound) {
+                    finishOnce(nil, [NSError errorWithDomain:@"TWImmortal" code:-4 userInfo:nil]);
+                    return;
+                }
+                NSString *hdrStr = [[NSString alloc] initWithData:[recvBuf subdataWithRange:NSMakeRange(0, r.location)] encoding:NSASCIIStringEncoding];
+                NSData *body = [recvBuf subdataWithRange:NSMakeRange(NSMaxRange(r), recvBuf.length - NSMaxRange(r))];
+                if (![hdrStr containsString:@" 200 "]) {
+                    finishOnce(nil, [NSError errorWithDomain:@"TWImmortal" code:-5 userInfo:nil]);
+                    return;
+                }
+                if ([hdrStr.lowercaseString containsString:@"transfer-encoding: chunked"]) {
+                    body = ti_decodeChunkedHTTPBody(body);
+                }
+                NSString *bodyPreview = [[NSString alloc] initWithData:[body subdataWithRange:NSMakeRange(0, MIN(body.length, (NSUInteger)64))] encoding:NSUTF8StringEncoding];
+                if (![bodyPreview containsString:@"#EXTM3U"]) {
+                    finishOnce(nil, [NSError errorWithDomain:@"TWImmortal" code:-6 userInfo:nil]);
+                    return;
+                }
+                finishOnce(body, nil);
+                return;
+            }
+            void (^nextLoop)(void) = weakReadLoop;
+            if (!finished && nextLoop) nextLoop();
+        });
+    };
+    weakReadLoop = readLoop;
+
+    nw_connection_set_state_changed_handler(conn, ^(nw_connection_state_t state, nw_error_t error) {
+        if (state == nw_connection_state_ready) {
+            dispatch_data_t ddata = dispatch_data_create(reqData.bytes, reqData.length, q, DISPATCH_DATA_DESTRUCTOR_DEFAULT);
+            nw_connection_send(conn, ddata, NW_CONNECTION_DEFAULT_MESSAGE_CONTEXT, true, ^(nw_error_t send_err) {
+                if (send_err) {
+                    finishOnce(nil, [NSError errorWithDomain:@"TWImmortal" code:-7 userInfo:nil]);
+                } else {
+                    readLoop();
+                }
+            });
+        } else if (state == nw_connection_state_failed) {
+            finishOnce(nil, [NSError errorWithDomain:@"TWImmortal" code:-8 userInfo:nil]);
+        }
+    });
+
+    nw_connection_start(conn);
+}
+
+static BOOL ti_isValidManifest(NSData *data) {
+    NSString *text = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+    text = [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    return [text isEqualToString:@"#EXTM3U"] || [text hasPrefix:@"#EXTM3U\n"] || [text hasPrefix:@"#EXTM3U\r\n"];
+}
+
+static NSError *ti_manifestError(NSData *data, NSURLResponse *response, NSError *error) {
+    if (error) return error;
+    NSInteger status = [response isKindOfClass:[NSHTTPURLResponse class]] ? ((NSHTTPURLResponse *)response).statusCode : 0;
+    if (status >= 200 && status < 300 && ti_isValidManifest(data)) return nil;
+    return [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorBadServerResponse
+                          userInfo:@{NSLocalizedDescriptionKey: @"The stream server returned an invalid playlist."}];
+}
+
+@implementation TIAssetResourceLoaderDelegate
+
+- (BOOL)resourceLoader:(AVAssetResourceLoader *)resourceLoader shouldWaitForLoadingOfRequestedResource:(AVAssetResourceLoadingRequest *)loadingRequest {
+    NSURL *URL = loadingRequest.request.URL;
+    if (![URL.scheme isEqualToString:@"ti-stream"]) {
+        return NO;
+    }
+    
+    AVAssetResourceLoadingDataRequest *dataRequest = loadingRequest.dataRequest;
+    NSURLComponents *components = [NSURLComponents componentsWithURL:URL resolvingAgainstBaseURL:YES];
+    components.scheme = @"https";
+    NSMutableURLRequest *request = loadingRequest.request.mutableCopy;
+    request.URL = components.URL;
+    
+    BOOL adblockEnabled = [TWImmortalSettings boolForKey:kTIAdBlockEnabled defaultValue:YES];
+    BOOL proxyEnabled = [TWImmortalSettings boolForKey:kTIProxyAdBlock defaultValue:YES];
+    
+    if (!adblockEnabled || !proxyEnabled) {
+        NSURLSession *directSession = [NSURLSession sharedSession];
+        [[directSession dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+            error = ti_manifestError(data, response, error);
+            if (error) {
+                [loadingRequest finishLoadingWithError:error];
+            } else {
+                [dataRequest respondWithData:ti_filterAudioOnlyManifest(data)];
+                [loadingRequest finishLoading];
+            }
+        }] resume];
+        return YES;
+    }
+
+    void (^runHTTPProxyAndDirectFallback)(void) = ^{
+        NSString *proxyAddr = [TWImmortalSettings effectiveProxyAddress];
+        NSDictionary *info = TIParseProxyAddress(proxyAddr);
+        NSURLSessionConfiguration *config = [NSURLSessionConfiguration ephemeralSessionConfiguration];
+        config.timeoutIntervalForRequest = 6.0;
+        config.timeoutIntervalForResource = 10.0;
+        
+        if (info) {
+            config.connectionProxyDictionary = @{
+                @"HTTPEnable" : @YES,
+                @"HTTPProxy" : info[@"host"],
+                @"HTTPPort" : info[@"port"],
+                @"HTTPSEnable" : @YES,
+                @"HTTPSProxy" : info[@"host"],
+                @"HTTPSPort" : info[@"port"]
+            };
+        }
+        
+        NSURLSession *session = [NSURLSession sessionWithConfiguration:config];
+        [[session dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+            [session finishTasksAndInvalidate];
+            if (!ti_manifestError(data, response, error)) {
+                [dataRequest respondWithData:ti_filterAudioOnlyManifest(data)];
+                [loadingRequest finishLoading];
+            } else {
+                NSURLSession *fallbackSession = [NSURLSession sharedSession];
+                [[fallbackSession dataTaskWithRequest:request completionHandler:^(NSData *fData, NSURLResponse *fRes, NSError *fErr) {
+                    fErr = ti_manifestError(fData, fRes, fErr);
+                    if (fErr) {
+                        [loadingRequest finishLoadingWithError:fErr];
+                    } else {
+                        [dataRequest respondWithData:ti_filterAudioOnlyManifest(fData)];
+                        [loadingRequest finishLoading];
+                    }
+                }] resume];
+            }
+        }] resume];
+    };
+
+    if ([TWImmortalSettings boolForKey:kTIUseControlD defaultValue:NO]) {
+        NSString *dohURL = [TWImmortalSettings effectiveControlDURL];
+        if (dohURL.length > 0) {
+            ti_resolveHostViaControlD(request.URL.host, dohURL, ^(NSString *ipv4) {
+                if (ipv4.length) {
+                    ti_fetchHTTPSViaIP(request, ipv4, ^(NSData *data, NSError *err) {
+                        if (!err && ti_isValidManifest(data)) {
+                            ti_log(@"[ControlD] Served manifest via %@", ipv4);
+                            [dataRequest respondWithData:ti_filterAudioOnlyManifest(data)];
+                            [loadingRequest finishLoading];
+                        } else {
+                            ti_log(@"[ControlD] Fetch failed via %@, falling back to HTTP proxy", ipv4);
+                            runHTTPProxyAndDirectFallback();
+                        }
+                    });
+                } else {
+                    ti_log(@"[ControlD] DoH resolve failed, falling back to HTTP proxy");
+                    runHTTPProxyAndDirectFallback();
+                }
+            });
+            return YES;
+        }
+    }
+
+    runHTTPProxyAndDirectFallback();
+    return YES;
+}
+
+@end
+
+static TIAssetResourceLoaderDelegate *tiResourceLoaderDelegate = nil;
+
+// ─── Stream Manifest Ad-Block Proxy Hook ─────────────────────────────────────
+
+%hook AVURLAsset
+
+- (instancetype)initWithURL:(NSURL *)URL options:(NSDictionary<NSString *, id> *)options {
+    NSString *urlStr = URL.absoluteString;
+    BOOL adblockEnabled = [TWImmortalSettings boolForKey:kTIAdBlockEnabled defaultValue:YES];
+    BOOL proxyEnabled = [TWImmortalSettings boolForKey:kTIProxyAdBlock defaultValue:YES];
+    BOOL audioOnlyEnabled = [TWImmortalSettings boolForKey:kTIAudioOnlyMode defaultValue:NO];
+    
+    if (((adblockEnabled && proxyEnabled) || audioOnlyEnabled) && [urlStr containsString:@".m3u8"] && [urlStr containsString:@"usher.ttvnw.net"]) {
+        NSURLComponents *comps = [NSURLComponents componentsWithURL:URL resolvingAgainstBaseURL:NO];
+        comps.scheme = @"ti-stream";
+        URL = comps.URL;
+        
+        self = %orig(URL, options);
+        if (self) {
+            static dispatch_once_t onceToken;
+            dispatch_once(&onceToken, ^{
+                tiResourceLoaderDelegate = [[TIAssetResourceLoaderDelegate alloc] init];
+            });
+            [self.resourceLoader setDelegate:tiResourceLoaderDelegate queue:dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0)];
+        }
+        return self;
+    }
+    return %orig;
+}
+
+%end
+
+// ─── Update Nag & Version Deprecation Suppression ───────────────────────────
+
+%hook TWAppUpdatePrompt
+
++ (void)startMonitoringSavantSettingsToShowPromptIfNeeded {
+    if ([TWImmortalSettings boolForKey:kTIBlockUpdateNag defaultValue:YES]) {
+        return;
+    }
+    %orig;
+}
+
++ (void)presentAppUpdatePromptIfAppropriate {
+    if ([TWImmortalSettings boolForKey:kTIBlockUpdateNag defaultValue:YES]) {
+        return;
+    }
+    %orig;
+}
+
+%end
+
+%hook AppUpdatePromptViewController
+
+- (void)viewDidLoad {
+    if ([TWImmortalSettings boolForKey:kTIBlockUpdateNag defaultValue:YES]) {
+        [self dismissViewControllerAnimated:NO completion:nil];
+        return;
+    }
+    %orig;
+}
+
+%end
+
+%hook _TtC6Twitch29AppUpdatePromptViewController
+
+- (void)viewDidLoad {
+    if ([TWImmortalSettings boolForKey:kTIBlockUpdateNag defaultValue:YES]) {
+        [self dismissViewControllerAnimated:NO completion:nil];
+        return;
+    }
+    %orig;
+}
+
+%end
+
+// ─── Feed Ads & Headliners ───────────────────────────────────────────────────
+
+%hook _TtC6Twitch27HeadlinerFollowingAdManager
+
++ (instancetype)shared {
+    BOOL adblock = [TWImmortalSettings boolForKey:kTIAdBlockEnabled defaultValue:YES];
+    BOOL feedAds = [TWImmortalSettings boolForKey:kTIFeedAds defaultValue:YES];
+    
+    _TtC6Twitch27HeadlinerFollowingAdManager *shared = %orig;
+    if (adblock && feedAds && shared) {
+        Ivar ivar = class_getInstanceVariable(object_getClass(shared), "displayAdStateManager");
+        if (ivar) {
+            object_setIvar(shared, ivar, nil);
+        }
+    }
+    return shared;
+}
+
+%end
+
+// ─── Client VAST Video Ads ───────────────────────────────────────────────────
+
+%hook VASTAdController
+
+- (void)playAd:(id)arg1 {
+    BOOL adblock = [TWImmortalSettings boolForKey:kTIAdBlockEnabled defaultValue:YES];
+    BOOL clientAds = [TWImmortalSettings boolForKey:kTIClientAds defaultValue:YES];
+    if (adblock && clientAds) {
+        return;
+    }
+    %orig;
+}
+
+%end
+
+%hook VASTAdExecutor
+
+- (void)executeAd:(id)arg1 {
+    BOOL adblock = [TWImmortalSettings boolForKey:kTIAdBlockEnabled defaultValue:YES];
+    BOOL clientAds = [TWImmortalSettings boolForKey:kTIClientAds defaultValue:YES];
+    if (adblock && clientAds) {
+        return;
+    }
+    %orig;
+}
+
+%end
+
+// ─── Picture-in-Picture (Enabled by Default with Quick Toggle) ───────────────
+
+%hook AVPictureInPictureController
+
+- (BOOL)canStartPictureInPictureAutomaticallyFromInline {
+    if (![TWImmortalSettings boolForKey:kTIEnablePiP defaultValue:YES]) {
+        return NO;
+    }
+    return %orig;
+}
+
+- (void)setCanStartPictureInPictureAutomaticallyFromInline:(BOOL)val {
+    if (![TWImmortalSettings boolForKey:kTIEnablePiP defaultValue:YES]) {
+        %orig(NO);
+        return;
+    }
+    %orig(val);
+}
+
+- (void)startPictureInPicture {
+    if (![TWImmortalSettings boolForKey:kTIEnablePiP defaultValue:YES]) {
+        TI_LOG("Prevented automatic/manual Picture-in-Picture (PiP toggle is OFF)");
+        return;
+    }
+    %orig;
+}
+
++ (BOOL)isPictureInPictureSupported {
+    if (![TWImmortalSettings boolForKey:kTIEnablePiP defaultValue:YES]) {
+        return NO;
+    }
+    return %orig;
+}
+
+- (BOOL)isPictureInPicturePossible {
+    if (![TWImmortalSettings boolForKey:kTIEnablePiP defaultValue:YES]) {
+        return NO;
+    }
+    return %orig;
+}
+
+%end
+
+// ─── Feed Watch Time Overlay ─────────────────────────────────────────────────
+
+%hook _TtC6Twitch33EvolveFeedMaxWatchtimeOverlayView
+
+- (void)didMoveToSuperview {
+    if ([TWImmortalSettings boolForKey:kTIDisableWatchLimit defaultValue:YES]) {
+        
+        return;
+    }
+    %orig;
+}
+
+%end
+
+// ─── Short-Form Videos, Stories, Reels & Clips Suppression ───────────────────
+
+static BOOL ti_sectionHasTag(UIViewController *vc, NSInteger section, uint8_t targetTag) {
+    if (!vc || section < 0) return NO;
+    @try {
+        Ivar iv = class_getInstanceVariable([vc class], "sections");
+        if (iv) {
+            uintptr_t base = (uintptr_t)(__bridge void *)vc;
+            uintptr_t buf = *(uintptr_t *)(base + ivar_getOffset(iv));
+            if (buf) {
+                uintptr_t count = *(uintptr_t *)(buf + 16);
+                if ((uintptr_t)section < count) {
+                    uint8_t *elems = (uint8_t *)(buf + 32);
+                    if (elems[section * 8] == targetTag) return YES;
+                }
+            }
+        }
+    } @catch (id ex) {}
+    return NO;
+}
+
+static BOOL ti_isStoriesSection(UIViewController *vc, NSInteger section) {
+    if (!vc) return NO;
+    if (ti_sectionHasTag(vc, section, 8)) return YES;
+    if (section == 0) {
+        for (UIViewController *child in vc.childViewControllers) {
+            if ([NSStringFromClass(child.class) containsString:@"Story"]) return YES;
+        }
+    }
+    return NO;
+}
+
+static BOOL ti_isClipsSection(UIViewController *vc, NSInteger section) {
+    if (!vc) return NO;
+    if (ti_sectionHasTag(vc, section, 3)) return YES;
+    for (UIViewController *child in vc.childViewControllers) {
+        if ([NSStringFromClass(child.class) containsString:@"FeaturedClips"]) {
+            if (section == 2) return YES;
+        }
+    }
+    return NO;
+}
+
+static char ti_clutterSectionsKey;
+
+static NSMutableIndexSet *ti_clutterSectionsForVC(id vc) {
+    NSMutableIndexSet *set = objc_getAssociatedObject(vc, &ti_clutterSectionsKey);
+    if (!set) {
+        set = [NSMutableIndexSet indexSet];
+        objc_setAssociatedObject(vc, &ti_clutterSectionsKey, set, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return set;
+}
+
+static void ti_collectLabelsText(UIView *v, NSMutableString *out) {
+    if (!v) return;
+    if ([v isKindOfClass:[UILabel class]]) {
+        NSString *t = ((UILabel *)v).text;
+        if (t.length) [out appendFormat:@"%@ ", t];
+    }
+    for (UIView *sub in v.subviews) {
+        ti_collectLabelsText(sub, out);
+    }
+}
+
+%hook _TtC6Twitch23FollowingViewController
+
+- (void)viewDidLoad {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideStories defaultValue:NO] ||
+        [TWImmortalSettings boolForKey:kTIHideStoriesDescriptions defaultValue:NO]) {
+        [[NSUserDefaults standardUserDefaults] setBool:YES forKey:@"StoryCreatorHomeCallout_Dismissed"];
+    }
+}
+
+- (NSInteger)collectionView:(UICollectionView *)collectionView numberOfItemsInSection:(NSInteger)section {
+    BOOL hideStories = [TWImmortalSettings boolForKey:kTIHideStories defaultValue:NO];
+    BOOL hideClips = [TWImmortalSettings boolForKey:kTIHideClips defaultValue:NO];
+    
+    if (hideStories && ti_isStoriesSection((UIViewController *)self, section)) {
+        return 0;
+    }
+    if (hideClips && ti_isClipsSection((UIViewController *)self, section)) {
+        return 0;
+    }
+    return %orig(collectionView, section);
+}
+
+- (UICollectionReusableView *)collectionView:(UICollectionView *)collectionView viewForSupplementaryElementOfKind:(NSString *)kind atIndexPath:(NSIndexPath *)indexPath {
+    UICollectionReusableView *view = %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideFollowingClutter defaultValue:NO] && view) {
+        NSMutableString *txt = [NSMutableString string];
+        ti_collectLabelsText(view, txt);
+        NSString *low = txt.lowercaseString;
+        BOOL isClutter = ([low containsString:@"recommended"] || [low containsString:@"offline"]) &&
+                         ![low containsString:@"followed"] && ![low containsString:@"live"];
+        if (isClutter) {
+            NSMutableIndexSet *set = ti_clutterSectionsForVC(self);
+            BOOL newlyAdded = ![set containsIndex:indexPath.section];
+            [set addIndex:indexPath.section];
+            view.hidden = YES;
+            view.alpha = 0.0;
+            if (newlyAdded) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    [collectionView.collectionViewLayout invalidateLayout];
+                });
+            }
+        }
+    }
+    return view;
+}
+
+- (CGSize)collectionView:(UICollectionView *)collectionView layout:(UICollectionViewLayout *)collectionViewLayout sizeForItemAtIndexPath:(NSIndexPath *)indexPath {
+    BOOL hideStories = [TWImmortalSettings boolForKey:kTIHideStories defaultValue:NO];
+    BOOL hideClips = [TWImmortalSettings boolForKey:kTIHideClips defaultValue:NO];
+    BOOL hideClutter = [TWImmortalSettings boolForKey:kTIHideFollowingClutter defaultValue:NO];
+    
+    if (hideStories && ti_isStoriesSection((UIViewController *)self, indexPath.section)) {
+        CGFloat w = collectionView.bounds.size.width ?: 390.0;
+        return CGSizeMake(w, 0.01);
+    }
+    if (hideClips && ti_isClipsSection((UIViewController *)self, indexPath.section)) {
+        CGFloat w = collectionView.bounds.size.width ?: 390.0;
+        return CGSizeMake(w, 0.01);
+    }
+    if (hideClutter && [ti_clutterSectionsForVC(self) containsIndex:indexPath.section]) {
+        CGFloat w = collectionView.bounds.size.width ?: 390.0;
+        return CGSizeMake(w, 0.01);
+    }
+    return %orig(collectionView, collectionViewLayout, indexPath);
+}
+
+- (CGSize)collectionView:(UICollectionView *)collectionView layout:(UICollectionViewLayout *)collectionViewLayout referenceSizeForHeaderInSection:(NSInteger)section {
+    BOOL hideStories = [TWImmortalSettings boolForKey:kTIHideStories defaultValue:NO];
+    BOOL hideClips = [TWImmortalSettings boolForKey:kTIHideClips defaultValue:NO];
+    BOOL hideClutter = [TWImmortalSettings boolForKey:kTIHideFollowingClutter defaultValue:NO];
+    
+    if (hideStories && ti_isStoriesSection((UIViewController *)self, section)) {
+        return CGSizeZero;
+    }
+    if (hideClips && ti_isClipsSection((UIViewController *)self, section)) {
+        return CGSizeZero;
+    }
+    if (hideClutter && [ti_clutterSectionsForVC(self) containsIndex:section]) {
+        return CGSizeZero;
+    }
+    return %orig(collectionView, collectionViewLayout, section);
+}
+
+- (UIEdgeInsets)collectionView:(UICollectionView *)collectionView layout:(UICollectionViewLayout *)collectionViewLayout insetForSectionAtIndex:(NSInteger)section {
+    BOOL hideStories = [TWImmortalSettings boolForKey:kTIHideStories defaultValue:NO];
+    BOOL hideClips = [TWImmortalSettings boolForKey:kTIHideClips defaultValue:NO];
+    BOOL hideClutter = [TWImmortalSettings boolForKey:kTIHideFollowingClutter defaultValue:NO];
+    
+    if ((hideStories && ti_isStoriesSection((UIViewController *)self, section)) ||
+        (hideClips && ti_isClipsSection((UIViewController *)self, section)) ||
+        (hideClutter && [ti_clutterSectionsForVC(self) containsIndex:section])) {
+        return UIEdgeInsetsZero;
+    }
+    return %orig(collectionView, collectionViewLayout, section);
+}
+
+- (UICollectionViewCell *)collectionView:(UICollectionView *)collectionView cellForItemAtIndexPath:(NSIndexPath *)indexPath {
+    UICollectionViewCell *cell = %orig(collectionView, indexPath);
+    BOOL hideStories = [TWImmortalSettings boolForKey:kTIHideStories defaultValue:NO];
+    BOOL hideClips = [TWImmortalSettings boolForKey:kTIHideClips defaultValue:NO];
+    BOOL hideClutter = [TWImmortalSettings boolForKey:kTIHideFollowingClutter defaultValue:NO];
+    
+    if (hideClutter && [ti_clutterSectionsForVC(self) containsIndex:indexPath.section]) {
+        cell.hidden = YES;
+        cell.alpha = 0.0;
+        return cell;
+    }
+    
+    if (cell && [NSStringFromClass(cell.class) containsString:@"ContainerCollectionViewCell"]) {
+        for (UIView *sub in cell.contentView.subviews) {
+            NSString *desc = sub.description;
+            if (hideStories && ([desc containsString:@"Story"] || [desc containsString:@"Stories"])) {
+                cell.hidden = YES;
+                sub.hidden = YES;
+                break;
+            }
+            if (hideClips && ([desc containsString:@"Clip"] || [desc containsString:@"FeaturedClips"])) {
+                cell.hidden = YES;
+                sub.hidden = YES;
+                break;
+            }
+        }
+    }
+    return cell;
+}
+
+%end
+
+// ─── Stories View Controllers & Tray ─────────────────────────────────────────
+
+%hook _TtC6Twitch29StoryViewerListViewController
+
+- (void)viewDidLoad {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideStories defaultValue:NO]) {
+        self.view.hidden = YES;
+    }
+}
+
+- (void)viewWillAppear:(BOOL)animated {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideStories defaultValue:NO]) {
+        self.view.hidden = YES;
+    }
+}
+
+%end
+
+%hook _TtC6Twitch23StoryListViewController
+
+- (void)viewDidLoad {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideStories defaultValue:NO]) {
+        self.view.hidden = YES;
+    }
+}
+
+%end
+
+// ─── Stories Front-Page Banners, Descriptions & Callouts ────────────────────
+
+%hook StoryCreatorHomeCalloutView
+
+- (void)didMoveToSuperview {
+    if ([TWImmortalSettings boolForKey:kTIHideStories defaultValue:NO] ||
+        [TWImmortalSettings boolForKey:kTIHideStoriesDescriptions defaultValue:NO]) {
+        self.hidden = YES;
+        
+        return;
+    }
+    %orig;
+}
+
+%end
+
+%hook StoryViewerBannerView
+
+- (void)didMoveToSuperview {
+    if ([TWImmortalSettings boolForKey:kTIHideStories defaultValue:NO] ||
+        [TWImmortalSettings boolForKey:kTIHideStoriesDescriptions defaultValue:NO]) {
+        self.hidden = YES;
+        
+        return;
+    }
+    %orig;
+}
+
+%end
+
+%hook StoryCreatorBannerView
+
+- (void)didMoveToSuperview {
+    if ([TWImmortalSettings boolForKey:kTIHideStories defaultValue:NO] ||
+        [TWImmortalSettings boolForKey:kTIHideStoriesDescriptions defaultValue:NO]) {
+        self.hidden = YES;
+        
+        return;
+    }
+    %orig;
+}
+
+%end
+
+// ─── Featured Clips & Profile Reels ──────────────────────────────────────────
+
+%hook _TtC6Twitch30FeaturedClipsProfileExperiment
+
++ (BOOL)isEnabled {
+    if ([TWImmortalSettings boolForKey:kTIHideClips defaultValue:NO]) {
+        return NO;
+    }
+    return %orig;
+}
+
+%end
+
+%hook _TtC6Twitch37FeaturedClipsCollectionViewController
+
+- (void)viewDidLoad {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideClips defaultValue:NO]) {
+        self.view.hidden = YES;
+    }
+}
+
+- (CGSize)collectionView:(UICollectionView *)collectionView layout:(UICollectionViewLayout *)collectionViewLayout sizeForItemAtIndexPath:(NSIndexPath *)indexPath {
+    if ([TWImmortalSettings boolForKey:kTIHideClips defaultValue:NO]) {
+        return CGSizeZero;
+    }
+    return %orig(collectionView, collectionViewLayout, indexPath);
+}
+
+%end
+
+%hook _TtC6Twitch29ClipsCollectionViewController
+
+- (CGSize)collectionView:(UICollectionView *)collectionView layout:(UICollectionViewLayout *)collectionViewLayout sizeForItemAtIndexPath:(NSIndexPath *)indexPath {
+    if ([TWImmortalSettings boolForKey:kTIHideClips defaultValue:NO]) {
+        CGFloat w = collectionView.bounds.size.width ?: 390.0;
+        return CGSizeMake(w, 0.01);
+    }
+    return %orig(collectionView, collectionViewLayout, indexPath);
+}
+
+- (void)viewDidLoad {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideClips defaultValue:NO]) {
+        self.view.hidden = YES;
+    }
+}
+
+%end
+
+%hook _TtC6Twitch18ClipsFeedEmptyView
+
+- (void)didMoveToSuperview {
+    if ([TWImmortalSettings boolForKey:kTIHideClips defaultValue:NO]) {
+        self.hidden = YES;
+        
+        return;
+    }
+    %orig;
+}
+
+%end
+
+// ─── Discovery Feed (Vertical Swipeable Reels / Shorts Feed) ─────────────────
+
+%hook _TtC6Twitch27DiscoveryFeedViewController
+
+- (void)viewDidLoad {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideClips defaultValue:NO]) {
+        self.view.hidden = YES;
+    }
+}
+
+- (void)viewWillAppear:(BOOL)animated {
+    if ([TWImmortalSettings boolForKey:kTIHideClips defaultValue:NO]) {
+        if (self.navigationController && self.navigationController.topViewController == self && self.navigationController.viewControllers.count > 1) {
+            [self.navigationController popViewControllerAnimated:NO];
+            return;
+        } else if (self.presentingViewController) {
+            [self dismissViewControllerAnimated:NO completion:nil];
+            return;
+        }
+    }
+    %orig(animated);
+}
+
+%end
+
+%hook _TtC6Twitch30DiscoveryFeedTabViewController
+
+- (void)viewDidLoad {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideClips defaultValue:NO]) {
+        self.view.hidden = YES;
+    }
+}
+
+- (void)viewWillAppear:(BOOL)animated {
+    if ([TWImmortalSettings boolForKey:kTIHideClips defaultValue:NO]) {
+        if (self.navigationController && self.navigationController.topViewController == self && self.navigationController.viewControllers.count > 1) {
+            [self.navigationController popViewControllerAnimated:NO];
+            return;
+        } else if (self.presentingViewController) {
+            [self dismissViewControllerAnimated:NO completion:nil];
+            return;
+        }
+    }
+    %orig(animated);
+}
+
+%end
+
+%hook _TtC6Twitch41DiscoveryFeedShelfContainerViewController
+
+- (void)viewDidLoad {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideClips defaultValue:NO]) {
+        self.view.hidden = YES;
+    }
+}
+
+%end
+
+// ─── Background Audio Playback ───────────────────────────────────────────────
+
+%hook AVAudioSession
+
+- (BOOL)setCategory:(AVAudioSessionCategory)category error:(NSError **)outError {
+    if ([TWImmortalSettings boolForKey:kTIBackgroundAudio defaultValue:YES]) {
+        return %orig(AVAudioSessionCategoryPlayback, outError);
+    }
+    return %orig(category, outError);
+}
+
+- (BOOL)setCategory:(AVAudioSessionCategory)category withOptions:(AVAudioSessionCategoryOptions)options error:(NSError **)outError {
+    if ([TWImmortalSettings boolForKey:kTIBackgroundAudio defaultValue:YES]) {
+        options &= ~AVAudioSessionCategoryOptionMixWithOthers;
+        options |= (AVAudioSessionCategoryOptionAllowAirPlay | AVAudioSessionCategoryOptionAllowBluetooth);
+        return %orig(AVAudioSessionCategoryPlayback, options, outError);
+    }
+    return %orig(category, options, outError);
+}
+
+- (BOOL)setCategory:(AVAudioSessionCategory)category mode:(AVAudioSessionMode)mode options:(AVAudioSessionCategoryOptions)options error:(NSError **)outError {
+    if ([TWImmortalSettings boolForKey:kTIBackgroundAudio defaultValue:YES]) {
+        options &= ~AVAudioSessionCategoryOptionMixWithOthers;
+        options |= (AVAudioSessionCategoryOptionAllowAirPlay | AVAudioSessionCategoryOptionAllowBluetooth);
+        return %orig(AVAudioSessionCategoryPlayback, mode, options, outError);
+    }
+    return %orig(category, mode, options, outError);
+}
+
+%end
+
+// Ensure Twitch's native background audio playback stays active when PiP is disabled
+%hook _TtC6Twitch25BackgroundPlaybackManager
+
+- (BOOL)enableBackgroundAudio {
+    if ([TWImmortalSettings boolForKey:kTIBackgroundAudio defaultValue:YES]) {
+        return YES;
+    }
+    return %orig;
+}
+
+- (void)setEnableBackgroundAudio:(BOOL)enabled {
+    if ([TWImmortalSettings boolForKey:kTIBackgroundAudio defaultValue:YES]) {
+        enabled = YES;
+    }
+    %orig(enabled);
+}
+
+%end
+
+%hook NSUserDefaults
+
+- (BOOL)boolForKey:(NSString *)defaultName {
+    if ([TWImmortalSettings boolForKey:kTIBackgroundAudio defaultValue:YES]) {
+        if ([defaultName isEqualToString:@"enableBackgroundAudio"] ||
+            [defaultName isEqualToString:@"BackgroundAudioEnabled"] ||
+            [defaultName isEqualToString:@"TWBackgroundAudioEnabled"]) {
+            return YES;
+        }
+    }
+    return %orig;
+}
+
+%end
+
+// ─── GQL Response Filtering (Leaderboard, Highlights, Drops, Points) ─────────
+
+static NSData *ti_filterGQLResponse(NSData *data, NSURLRequest *request) {
+    if (!data.length || ![request.URL.host isEqualToString:@"gql.twitch.tv"]) return data;
+    
+    TI_stashGQLHeaders(request);
+    TI_checkPointsInResponse(data, request);
+    TI_checkDropsInResponse(data, request);
+    
+    if (![TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO] &&
+        ![TWImmortalSettings boolForKey:kTIHidePollsAndPinned defaultValue:NO]) {
+        return data;
+    }
+    
+    static const char needleLB[] = "ChannelLeaderboards";
+    static const char needlePinned[] = "GetPinnedChat";
+    static const char needleHype[] = "GetOngoingHypeTrain";
+    static const char needlePred[] = "GetActivePrediction";
+    static const char needlePoll[] = "GetViewablePoll";
+    static const char needleGoal[] = "GetActiveGoals";
+    static const char needleCommGoal[] = "CommunityChallengeGoals";
+    
+    BOOL isLB = (memmem(data.bytes, data.length, needleLB, sizeof(needleLB) - 1) != NULL) ||
+                (request.HTTPBody && memmem(request.HTTPBody.bytes, request.HTTPBody.length, needleLB, sizeof(needleLB) - 1) != NULL);
+    BOOL isHighlight = (memmem(data.bytes, data.length, needlePinned, sizeof(needlePinned) - 1) != NULL) ||
+                       (memmem(data.bytes, data.length, needleHype, sizeof(needleHype) - 1) != NULL) ||
+                       (memmem(data.bytes, data.length, needlePred, sizeof(needlePred) - 1) != NULL) ||
+                       (memmem(data.bytes, data.length, needlePoll, sizeof(needlePoll) - 1) != NULL) ||
+                       (memmem(data.bytes, data.length, needleGoal, sizeof(needleGoal) - 1) != NULL) ||
+                       (memmem(data.bytes, data.length, needleCommGoal, sizeof(needleCommGoal) - 1) != NULL);
+    
+    if (!isLB && !isHighlight) return data;
+    
+    id json = [NSJSONSerialization JSONObjectWithData:data options:NSJSONReadingMutableContainers error:nil];
+    if (!json) return data;
+    
+    BOOL dirty = NO;
+    NSArray *ops = [json isKindOfClass:NSMutableArray.class] ? json : @[json];
+    for (id item in ops) {
+        if (![item isKindOfClass:NSMutableDictionary.class]) continue;
+        NSMutableDictionary *op = (NSMutableDictionary *)item;
+        
+        // Strip Leaderboards
+        BOOL hideOverlays = [TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO];
+        BOOL hidePolls = [TWImmortalSettings boolForKey:kTIHidePollsAndPinned defaultValue:NO];
+        id dataDict = op[@"data"];
+        if (hideOverlays && [dataDict isKindOfClass:NSMutableDictionary.class]) {
+            id user = dataDict[@"user"];
+            if ([user isKindOfClass:NSMutableDictionary.class]) {
+                id settings = user[@"settings"];
+                if ([settings isKindOfClass:NSMutableDictionary.class]) {
+                    id board = settings[@"leaderboard"];
+                    if ([board isKindOfClass:NSMutableDictionary.class]) {
+                        board[@"isCheerEnabled"] = @NO;
+                        board[@"isSubGiftEnabled"] = @NO;
+                        board[@"isClipEnabled"] = @NO;
+                        dirty = YES;
+                    }
+                }
+                id channel = user[@"channel"];
+                if ([channel isKindOfClass:NSMutableDictionary.class]) {
+                    id lbSet = channel[@"leaderboardSet"];
+                    if ([lbSet isKindOfClass:NSMutableDictionary.class]) {
+                        for (NSString *kind in @[@"bits", @"subGift", @"clip"]) {
+                            id entry = lbSet[kind];
+                            if ([entry isKindOfClass:NSMutableDictionary.class]) {
+                                id items = entry[@"items"];
+                                if ([items isKindOfClass:NSMutableDictionary.class]) {
+                                    items[@"edges"] = [NSMutableArray array];
+                                }
+                                entry[@"myPosition"] = [NSNull null];
+                                dirty = YES;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        
+        // Strip Pinned Messages, Hype Train, Predictions, Polls, Goals
+        if ([op[@"data"] isKindOfClass:NSMutableDictionary.class]) {
+            NSMutableDictionary *d = op[@"data"];
+            id channel = d[@"channel"];
+            if ([channel isKindOfClass:NSMutableDictionary.class]) {
+                NSMutableDictionary *ch = channel;
+                if (hideOverlays && ch[@"hypeTrain"]) { ch[@"hypeTrain"] = [NSNull null]; dirty = YES; }
+                if (hidePolls) {
+                    if (ch[@"pinnedChat"]) { ch[@"pinnedChat"] = [NSNull null]; dirty = YES; }
+                    if (ch[@"activePrediction"]) { ch[@"activePrediction"] = [NSNull null]; dirty = YES; }
+                    if (ch[@"poll"]) { ch[@"poll"] = [NSNull null]; dirty = YES; }
+                    if (ch[@"creatorGoals"]) { ch[@"creatorGoals"] = [NSNull null]; dirty = YES; }
+                    if (ch[@"communityChallengeGoals"]) { ch[@"communityChallengeGoals"] = [NSMutableArray array]; dirty = YES; }
+                }
+            }
+        }
+    }
+    
+    if (!dirty) return data;
+    NSData *outData = [NSJSONSerialization dataWithJSONObject:json options:0 error:nil];
+    return outData ?: data;
+}
+
+// ─── Native Swift GraphQL Client Hook ────────────────────────────────────────
+
+
+
+%hook _TtC9TwitchKit18TKURLSessionClient
+
+- (void)URLSession:(NSURLSession *)session dataTask:(NSURLSessionDataTask *)dataTask didReceiveData:(NSData *)data {
+    NSURLRequest *req = dataTask.currentRequest ?: dataTask.originalRequest;
+    if (req) {
+        TI_stashGQLHeaders(req);
+        
+        // Check for channel points claim in raw data stream
+        TI_checkPointsInFrame([[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding]);
+        
+    }
+    
+    // Pass filtered response for ads/stories
+    %orig(session, dataTask, ti_filterGQLResponse(data, req));
+}
+
+%end
+
+static char ti_apolloBufferKey;
+
+%hook _TtC6Apollo16URLSessionClient
+
+- (void)URLSession:(NSURLSession *)session dataTask:(NSURLSessionDataTask *)dataTask didReceiveData:(NSData *)data {
+    NSURLRequest *req = dataTask.currentRequest ?: dataTask.originalRequest;
+    if (req && [req.URL.host isEqualToString:@"gql.twitch.tv"] && data.length) {
+        TI_stashGQLHeaders(req);
+        NSMutableData *buf = objc_getAssociatedObject(dataTask, &ti_apolloBufferKey);
+        if (!buf) {
+            buf = [NSMutableData dataWithCapacity:data.length];
+            objc_setAssociatedObject(dataTask, &ti_apolloBufferKey, buf, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        if (buf.length + data.length <= (2 * 1024 * 1024)) {
+            [buf appendData:data];
+        }
+    }
+    %orig;
+}
+
+- (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task didCompleteWithError:(NSError *)error {
+    NSMutableData *buf = objc_getAssociatedObject(task, &ti_apolloBufferKey);
+    if (buf) {
+        objc_setAssociatedObject(task, &ti_apolloBufferKey, nil, OBJC_ASSOCIATION_ASSIGN);
+        if (!error && buf.length > 0) {
+            NSURLRequest *req = task.currentRequest ?: task.originalRequest;
+            TI_checkPointsInResponse(buf, req);
+            TI_checkDropsInResponse(buf, req);
+        }
+    }
+    %orig;
+}
+
+%end
+
+%hook NSURLSession
+
+- (NSURLSessionDataTask *)dataTaskWithRequest:(NSURLRequest *)request completionHandler:(void (^)(NSData *, NSURLResponse *, NSError *))completionHandler {
+    if (request.URL) {
+        TI_stashGQLHeaders(request);
+    }
+    return %orig(request, completionHandler);
+}
+
+%end
+
+%hook __NSURLSessionLocal
+
+- (NSURLSessionDataTask *)dataTaskWithRequest:(NSURLRequest *)request {
+    if (request.URL) {
+        TI_stashGQLHeaders(request);
+    }
+    return %orig(request);
+}
+
+- (NSURLSessionDataTask *)dataTaskWithRequest:(NSURLRequest *)request completionHandler:(void (^)(NSData *, NSURLResponse *, NSError *))completionHandler {
+    if (request.URL) {
+        TI_stashGQLHeaders(request);
+    }
+    return %orig(request, completionHandler);
+}
+
+%end
+
+// ─── WebSocket Frame Interception (PubSub, Drops, Points) ───────────
+
+static NSString *ti_filterAndRewriteFrame(NSString *string) {
+    if (!string.length) return string;
+    
+    TI_checkPointsInFrame(string);
+    TI_checkDropsInFrame(string);
+    
+    if ([string containsString:@"\"pubsub\""]) {
+        if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+            if ([string rangeOfString:@"\"hype-train\"" options:NSCaseInsensitiveSearch].location != NSNotFound ||
+                [string rangeOfString:@"\"hype_train\"" options:NSCaseInsensitiveSearch].location != NSNotFound) {
+                TI_LOG("Neutralized PubSub notification frame (HypeTrain)");
+                return @"{\"type\":\"keepalive\"}";
+            }
+        }
+        if ([TWImmortalSettings boolForKey:kTIHidePollsAndPinned defaultValue:NO]) {
+            if ([string rangeOfString:@"\"poll\"" options:NSCaseInsensitiveSearch].location != NSNotFound ||
+                ([string containsString:@"\"outcomes\""] && [string containsString:@"\"color\""])) {
+                TI_LOG("Neutralized PubSub notification frame (Poll/Prediction)");
+                return @"{\"type\":\"keepalive\"}";
+            }
+        }
+    }
+    
+    if ([TWImmortalSettings boolForKey:kTIDisableRaids defaultValue:YES]) {
+        if ([string containsString:@"\"pubsub\""] || [string containsString:@"\"MESSAGE\""]) {
+            if ([string containsString:@"raid_update_v2"] ||
+                [string containsString:@"raid_go_v2"] ||
+                [string containsString:@"raid_cancel_v2"] ||
+                [string containsString:@"\"topic\":\"raid."]) {
+                TI_LOG("Neutralized PubSub raid frame");
+                return @"{\"type\":\"keepalive\"}";
+            }
+        }
+    }
+    
+    return string;
+}
+
+static char ti_wsHandlerWrappedKey;
+typedef void (^ti_wsRecvHandler)(NSURLSessionWebSocketMessage *, NSError *);
+
+static ti_wsRecvHandler ti_wrapWSHandler(ti_wsRecvHandler h) {
+    if (!h) return h;
+    if (objc_getAssociatedObject(h, &ti_wsHandlerWrappedKey)) return h;
+    ti_wsRecvHandler wrapped = ^(NSURLSessionWebSocketMessage *msg, NSError *err) {
+        if (msg && msg.type == NSURLSessionWebSocketMessageTypeString && msg.string) {
+            NSString *filtered = ti_filterAndRewriteFrame(msg.string);
+            if (filtered && filtered != msg.string) {
+                msg = [[NSURLSessionWebSocketMessage alloc] initWithString:filtered];
+            }
+        }
+        h(msg, err);
+    };
+    objc_setAssociatedObject(wrapped, &ti_wsHandlerWrappedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return wrapped;
+}
+
+%hook NSURLSessionWebSocketTask
+
+- (void)receiveMessageWithCompletionHandler:(void (^)(NSURLSessionWebSocketMessage *, NSError *))handler {
+    %orig(ti_wrapWSHandler(handler));
+}
+
+%end
+
+%group PrivateWS
+%hook __NSURLSessionWebSocketTask
+
+- (void)receiveMessageWithCompletionHandler:(void (^)(NSURLSessionWebSocketMessage *, NSError *))handler {
+    %orig(ti_wrapWSHandler(handler));
+}
+
+%end
+%end
+
+// ─── Native TwitchKit PubSub Listener Hook (Points, Drops, Raids) ────────────
+
+%hook TWTwitchGenericPubSubListener
+
+- (id)initWithCoreAPI:(void *)coreAPI userId:(unsigned int)userId topic:(NSString *)topic error:(long long *)error queue:(dispatch_queue_t)queue handler:(void (^)(id))handler {
+    if (handler && [topic isKindOfClass:[NSString class]]) {
+        BOOL isPoints = [topic hasPrefix:@"community-points-user"];
+        BOOL isDrops = [topic hasPrefix:@"user-drop-events"];
+        BOOL isRaid = [topic hasPrefix:@"raid."];
+        if (isPoints || isDrops || isRaid) {
+            NSString *topicCopy = [topic copy];
+            void (^origHandler)(id) = [handler copy];
+            void (^wrapped)(id) = ^(id payload) {
+                NSString *str = nil;
+                if ([payload isKindOfClass:[NSString class]]) {
+                    str = (NSString *)payload;
+                } else if ([payload isKindOfClass:[NSData class]]) {
+                    str = [[NSString alloc] initWithData:(NSData *)payload encoding:NSUTF8StringEncoding];
+                }
+                if (isRaid && [TWImmortalSettings boolForKey:kTIDisableRaids defaultValue:YES]) {
+                    TI_LOG("Blocked native PubSub raid event on topic %{public}@", topicCopy);
+                    return;
+                }
+                if (str.length) {
+                    if (isPoints) TI_checkPointsInFrame(str);
+                    if (isDrops) TI_checkDropsInFrame(str);
+                }
+                origHandler(payload);
+            };
+            return %orig(coreAPI, userId, topic, error, queue, wrapped);
+        }
+    }
+    return %orig;
+}
+
+%end
+
+// ─── Chat Header & Extension/Plugin Buttons Removal ──────────────────────────
+
+static char ti_toolbarZeroHeightKey;
+
+static void ti_collapseChatToolbar(UIView *v) {
+    if (!v) return;
+    BOOL hide = [TWImmortalSettings boolForKey:kTIHideChatHeader defaultValue:NO];
+    if (hide) {
+        v.hidden = YES;
+        v.alpha = 0.0;
+        v.clipsToBounds = YES;
+        for (NSLayoutConstraint *c in v.constraints) {
+            if (c.firstItem == v && c.firstAttribute == NSLayoutAttributeHeight && c.secondItem == nil) {
+                c.constant = 0;
+            }
+        }
+        for (NSLayoutConstraint *c in v.superview.constraints) {
+            if (c.firstItem == v && c.firstAttribute == NSLayoutAttributeHeight && c.secondItem == nil) {
+                c.constant = 0;
+            }
+        }
+        NSLayoutConstraint *hc = objc_getAssociatedObject(v, &ti_toolbarZeroHeightKey);
+        if (!hc) {
+            hc = [v.heightAnchor constraintEqualToConstant:0];
+            hc.priority = 999;
+            objc_setAssociatedObject(v, &ti_toolbarZeroHeightKey, hc, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        if (!hc.active) hc.active = YES;
+    } else {
+        NSLayoutConstraint *hc = objc_getAssociatedObject(v, &ti_toolbarZeroHeightKey);
+        if (hc) {
+            hc.active = NO;
+            objc_setAssociatedObject(v, &ti_toolbarZeroHeightKey, nil, OBJC_ASSOCIATION_ASSIGN);
+        }
+    }
+}
+
+%hook _TtC6Twitch15ChatToolbarView
+- (void)didMoveToSuperview {
+    %orig;
+    ti_collapseChatToolbar((UIView *)self);
+}
+- (void)didMoveToWindow {
+    %orig;
+    ti_collapseChatToolbar((UIView *)self);
+}
+- (void)layoutSubviews {
+    %orig;
+    ti_collapseChatToolbar((UIView *)self);
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideChatHeader defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHideChatHeader defaultValue:NO]) hidden = YES;
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHideChatHeader defaultValue:NO]) alpha = 0.0;
+    %orig(alpha);
+}
+%end
+
+%hook _TtC6Twitch27ChatToolbarExtensionsButton
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideChatHeader defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideChatHeader defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHideChatHeader defaultValue:NO]) hidden = YES;
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHideChatHeader defaultValue:NO]) alpha = 0.0;
+    %orig(alpha);
+}
+%end
+
+%hook TWChatToolbarExtensionButtonImpl
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideChatHeader defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideChatHeader defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHideChatHeader defaultValue:NO]) hidden = YES;
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHideChatHeader defaultValue:NO]) alpha = 0.0;
+    %orig(alpha);
+}
+%end
+
+// ─── Native Swift Chat Header, Badges & Overlays Elimination ────────────────
+
+%hook _TtC6Twitch11ChatInfoBar
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        hidden = YES;
+    }
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        alpha = 0.0;
+    }
+    %orig(alpha);
+}
+%end
+
+%hook _TtC6Twitch26BadgeControllerBadgeButton
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        hidden = YES;
+    }
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        alpha = 0.0;
+    }
+    %orig(alpha);
+}
+%end
+
+%hook _TtC6Twitch41CommunityChallengePercentageIndicatorView
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        hidden = YES;
+    }
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        alpha = 0.0;
+    }
+    %orig(alpha);
+}
+%end
+
+%hook _TtC6Twitch18TopChatCalloutView
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        hidden = YES;
+    }
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        alpha = 0.0;
+    }
+    %orig(alpha);
+}
+%end
+
+%hook _TtC6Twitch23TopCalloutContainerView
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        hidden = YES;
+    }
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        alpha = 0.0;
+    }
+    %orig(alpha);
+}
+%end
+
+%hook _TtC6Twitch18PrivateCalloutView
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        hidden = YES;
+    }
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        alpha = 0.0;
+    }
+    %orig(alpha);
+}
+%end
+
+%hook _TtC6Twitch27PrivateCalloutContainerView
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        hidden = YES;
+    }
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        alpha = 0.0;
+    }
+    %orig(alpha);
+}
+%end
+
+%hook _TtC6Twitch21LeaderboardBannerView
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        hidden = YES;
+    }
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        alpha = 0.0;
+    }
+    %orig(alpha);
+}
+%end
+
+%hook _TtC6Twitch24LeaderboardWebBannerView
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        hidden = YES;
+    }
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        alpha = 0.0;
+    }
+    %orig(alpha);
+}
+%end
+
+%hook _TtC6Twitch20LeaderboardBadgeView
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        hidden = YES;
+    }
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        alpha = 0.0;
+    }
+    %orig(alpha);
+}
+%end
+
+%hook _TtC6Twitch23LeaderboardUsernameView
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        hidden = YES;
+    }
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        alpha = 0.0;
+    }
+    %orig(alpha);
+}
+%end
+
+%hook _TtCC6Twitch21LeaderboardBannerView14FirstPlaceView
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        hidden = YES;
+    }
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        alpha = 0.0;
+    }
+    %orig(alpha);
+}
+%end
+
+%hook _TtCC6Twitch21LeaderboardBannerView12RunnerUpView
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        hidden = YES;
+    }
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        alpha = 0.0;
+    }
+    %orig(alpha);
+}
+%end
+
+%hook _TtCC6Twitch21LeaderboardBannerView8RankView
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        hidden = YES;
+    }
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        alpha = 0.0;
+    }
+    %orig(alpha);
+}
+%end
+
+%hook _TtCC6Twitch21LeaderboardBannerView9EmptyView
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        hidden = YES;
+    }
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        alpha = 0.0;
+    }
+    %orig(alpha);
+}
+%end
+
+%hook _TtCC6Twitch21LeaderboardBannerView9EntryView
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        hidden = YES;
+    }
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        alpha = 0.0;
+    }
+    %orig(alpha);
+}
+%end
+
+%hook _TtC6Twitch26HypeTrainHighlightBaseView
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        hidden = YES;
+    }
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        alpha = 0.0;
+    }
+    %orig(alpha);
+}
+%end
+
+%hook _TtC6Twitch21HypeTrainExpandedView
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        hidden = YES;
+    }
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        alpha = 0.0;
+    }
+    %orig(alpha);
+}
+%end
+
+%hook _TtC6Twitch29HypeTrainHighlightOverlayView
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        hidden = YES;
+    }
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        alpha = 0.0;
+    }
+    %orig(alpha);
+}
+%end
+
+%hook _TtC6Twitch37HypeTrainApproachingHighlightBaseView
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        hidden = YES;
+    }
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        alpha = 0.0;
+    }
+    %orig(alpha);
+}
+%end
+
+%hook _TtC6Twitch27HypeTrainStartedOverlayView
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        hidden = YES;
+    }
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        alpha = 0.0;
+    }
+    %orig(alpha);
+}
+%end
+
+%hook _TtC6Twitch27HypeTrainLevelUpOverlayView
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        hidden = YES;
+    }
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        alpha = 0.0;
+    }
+    %orig(alpha);
+}
+%end
+
+%hook _TtC6Twitch31HypeTrainAllTimeHighOverlayView
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        hidden = YES;
+    }
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        alpha = 0.0;
+    }
+    %orig(alpha);
+}
+%end
+
+%hook _TtC6Twitch21PinnedChatCalloutView
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHidePollsAndPinned defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHidePollsAndPinned defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHidePollsAndPinned defaultValue:NO]) {
+        hidden = YES;
+    }
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHidePollsAndPinned defaultValue:NO]) {
+        alpha = 0.0;
+    }
+    %orig(alpha);
+}
+%end
+
+%hook _TtC6Twitch22PredictionsCalloutView
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHidePollsAndPinned defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHidePollsAndPinned defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHidePollsAndPinned defaultValue:NO]) {
+        hidden = YES;
+    }
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHidePollsAndPinned defaultValue:NO]) {
+        alpha = 0.0;
+    }
+    %orig(alpha);
+}
+%end
+
+%hook _TtC6Twitch25SubscriptionBottomBarView
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        hidden = YES;
+    }
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        alpha = 0.0;
+    }
+    %orig(alpha);
+}
+%end
+
+%hook _TtC6Twitch21ResubStreakBannerView
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        hidden = YES;
+    }
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        alpha = 0.0;
+    }
+    %orig(alpha);
+}
+%end
+
+%hook _TtC6Twitch18PassportBannerView
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        hidden = YES;
+    }
+    %orig(hidden);
+}
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+        alpha = 0.0;
+    }
+    %orig(alpha);
+}
+%end
+
+// ─── Video Player Controls: Clip Button Removal ─────────────────────────────
+
+%hook _TtC6Twitch25TheaterPlayerControlsView
+
+- (UIButton *)createClipsButton {
+    UIButton *btn = %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideClipButton defaultValue:NO]) {
+        if (btn) {
+            btn.hidden = YES;
+            btn.alpha = 0.0;
+            btn.userInteractionEnabled = NO;
+        }
+    }
+    return btn;
+}
+
+- (void)setCreateClipsButton:(UIButton *)btn {
+    if ([TWImmortalSettings boolForKey:kTIHideClipButton defaultValue:NO]) {
+        if (btn) {
+            btn.hidden = YES;
+            btn.alpha = 0.0;
+            btn.userInteractionEnabled = NO;
+        }
+    }
+    %orig(btn);
+}
+
+- (void)layoutSubviews {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideClipButton defaultValue:NO]) {
+        @try {
+            UIButton *btn = [(id)self valueForKey:@"createClipsButton"];
+            if (btn) {
+                btn.hidden = YES;
+                btn.alpha = 0.0;
+                btn.userInteractionEnabled = NO;
+            }
+        } @catch (id ex) {}
+    }
+}
+
+- (void)updateControlsVisibility {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideClipButton defaultValue:NO]) {
+        @try {
+            UIButton *btn = [(id)self valueForKey:@"createClipsButton"];
+            if (btn) {
+                btn.hidden = YES;
+                btn.alpha = 0.0;
+                btn.userInteractionEnabled = NO;
+            }
+        } @catch (id ex) {}
+    }
+}
+
+%end
+
+// ─── Chat Input View: Bits Button Removal ───────────────────────────────────
+
+%hook _TtC6Twitch23ChatInputViewBitsButton
+
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideBits defaultValue:NO]) {
+        UIView *v = (UIView *)self;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideBits defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+
+- (void)setHidden:(BOOL)hidden {
+    if ([TWImmortalSettings boolForKey:kTIHideBits defaultValue:NO]) {
+        hidden = YES;
+    }
+    %orig(hidden);
+}
+
+- (void)setAlpha:(CGFloat)alpha {
+    if ([TWImmortalSettings boolForKey:kTIHideBits defaultValue:NO]) {
+        alpha = 0.0;
+    }
+    %orig(alpha);
+}
+
+%end
+
+%hook _TtC6Twitch13ChatInputView
+
+- (void)layoutSubviews {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideBits defaultValue:NO]) {
+        @try {
+            UIView *bits = [(id)self valueForKey:@"bitsButton"];
+            if (bits) {
+                bits.hidden = YES;
+                bits.alpha = 0.0;
+                bits.userInteractionEnabled = NO;
+            }
+        } @catch (id ex) {}
+    }
+}
+
+%end
+
+// ─── Channel Points Auto-Claim Hook ─────────────────────────────────────────
+
+static char ti_lastBonusTapKey;
+
+static void ti_tryAutoTapChannelPointsOverlay(UIView *overlayView) {
+    if (![TWImmortalSettings boolForKey:kTIAutoClaimPoints defaultValue:YES]) return;
+    if (!overlayView || overlayView.hidden || overlayView.alpha <= 0.05) return;
+
+    UIView *cur = overlayView.superview;
+    UIControl *btn = nil;
+    for (int i = 0; i < 3 && cur; i++) {
+        if ([NSStringFromClass(cur.class) isEqualToString:@"_TtC6Twitch23ChannelPointsChatButton"] &&
+            [cur isKindOfClass:[UIControl class]]) {
+            btn = (UIControl *)cur;
+            break;
+        }
+        cur = cur.superview;
+    }
+    if (!btn || !btn.window) return;
+
+    BOOL showsClaim = NO;
+    Ivar iv = class_getInstanceVariable(btn.class, "showsClaim");
+    if (iv) {
+        showsClaim = *(BOOL *)((uintptr_t)(__bridge void *)btn + ivar_getOffset(iv));
+    }
+    BOOL isBonus = NO;
+    Ivar bIv = class_getInstanceVariable(btn.class, "activeBonusOverlayView");
+    if (bIv) {
+        id bonusView = object_getIvar(btn, bIv);
+        isBonus = (bonusView == overlayView);
+    }
+    if (!showsClaim && !isBonus) return;
+
+    NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+    NSNumber *lastTap = objc_getAssociatedObject(btn, &ti_lastBonusTapKey);
+    if (lastTap && (now - lastTap.doubleValue) < 3.0) return;
+    objc_setAssociatedObject(btn, &ti_lastBonusTapKey, @(now), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+
+    ti_log(@"[AutoClaim] Bonus claim detected on ChannelPointsChatButton, tapping now!");
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (btn.window) {
+            [btn sendActionsForControlEvents:UIControlEventTouchUpInside];
+        }
+    });
+}
+
+static void ti_tryAutoTapChannelPointsButton(UIView *btnView) {
+    if (![TWImmortalSettings boolForKey:kTIAutoClaimPoints defaultValue:YES]) return;
+    if (!btnView || !btnView.window || btnView.hidden || btnView.alpha <= 0.05) return;
+
+    BOOL showsClaim = NO;
+    Ivar iv = class_getInstanceVariable(btnView.class, "showsClaim");
+    if (iv) {
+        showsClaim = *(BOOL *)((uintptr_t)(__bridge void *)btnView + ivar_getOffset(iv));
+    }
+    UIView *bonusView = nil;
+    Ivar bIv = class_getInstanceVariable(btnView.class, "activeBonusOverlayView");
+    if (bIv) {
+        id obj = object_getIvar(btnView, bIv);
+        if ([obj isKindOfClass:[UIView class]]) bonusView = (UIView *)obj;
+    }
+    BOOL bonusVisible = (bonusView && !bonusView.hidden && bonusView.alpha > 0.05);
+    if (!showsClaim && !bonusVisible) return;
+
+    NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+    NSNumber *lastTap = objc_getAssociatedObject(btnView, &ti_lastBonusTapKey);
+    if (lastTap && (now - lastTap.doubleValue) < 3.0) return;
+    objc_setAssociatedObject(btnView, &ti_lastBonusTapKey, @(now), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+
+    NSUInteger targetCount = [btnView isKindOfClass:UIControl.class] ? ((UIControl *)btnView).allTargets.count : 0;
+    ti_log(@"[AutoClaim] ChannelPointsChatButton showsClaim=%d bonusVisible=%d targets=%lu", showsClaim, bonusVisible, (unsigned long)targetCount);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if ([btnView isKindOfClass:[UIControl class]] && btnView.window) {
+            [(UIControl *)btnView sendActionsForControlEvents:UIControlEventTouchUpInside];
+        }
+    });
+}
+
+%hook _TtC6Twitch23ChannelPointsChatButton
+
+- (void)didMoveToWindow {
+    %orig;
+    ti_tryAutoTapChannelPointsButton((UIView *)self);
+}
+
+- (void)layoutSubviews {
+    %orig;
+    ti_tryAutoTapChannelPointsButton((UIView *)self);
+}
+
+- (CGSize)intrinsicContentSize {
+    CGSize sz = %orig;
+    ti_tryAutoTapChannelPointsButton((UIView *)self);
+    return sz;
+}
+
+%end
+
+%hook _TtCC6Twitch21ChannelPointsAnimator11OverlayView
+
+- (void)didMoveToSuperview {
+    %orig;
+    ti_tryAutoTapChannelPointsOverlay((UIView *)self);
+}
+
+- (void)layoutSubviews {
+    %orig;
+    ti_tryAutoTapChannelPointsOverlay((UIView *)self);
+}
+
+%end
+
+// ─── Picture-in-Picture Disabler / Toggle Hook ──────────────────────────────
+
+%hook _TtC6Twitch30PictureInPictureViewController
+
+- (void)startPictureInPicture {
+    if (![TWImmortalSettings boolForKey:kTIEnablePiP defaultValue:NO]) {
+        ti_log(@"[TWImmortal] Suppressed Twitch internal startPictureInPicture (PiP disabled)");
+        return;
+    }
+    %orig;
+}
+
+%end
+
+// ─── Disable Raids (Prevent Automatic Raid Redirects) ────────────────────────
+
+%hook _TtC6Twitch25ChannelChatViewController
+
+- (id)initWithChannelIdentity:(id)arg1 accentColor:(id)arg2 gameName:(id)arg3 screenName:(id)arg4 chatMedium:(long long)arg5 enableRaids:(BOOL)arg6 analyticsContext:(id)arg7 discoveryPath:(id)arg8 themeManager:(id)arg9 {
+    if ([TWImmortalSettings boolForKey:kTIDisableRaids defaultValue:YES]) {
+        arg6 = NO;
+    }
+    return %orig(arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9);
+}
+
+%end
+
+%hook TWChatController
+
+- (void)fetchChatRaidOnChannelId:(unsigned int)channelId {
+    if ([TWImmortalSettings boolForKey:kTIDisableRaids defaultValue:YES]) {
+        TI_LOG("Blocked fetchChatRaidOnChannelId:%u", channelId);
+        return;
+    }
+    %orig;
+}
+
+- (void)chatManager:(id)mgr receivedClearMessagesRequestFor:(unsigned int)u clearingMessagesFrom:(unsigned int)t on:(unsigned int)ch {
+    if ([TWImmortalSettings boolForKey:kTIKeepDeletedMessages defaultValue:YES]) {
+        return;
+    }
+    %orig;
+}
+
+%end
+
+// ─── Sleep Timer & Player Tracking ──────────────────────────────────────────
+
+static NSHashTable *ti_activePlayers = nil;
+static dispatch_source_t ti_sleepTimer = nil;
+static NSTimeInterval ti_sleepEndTime = 0;
+static BOOL ti_sleepScreenOffDone = NO;
+
+static void ti_triggerSleepShutdown(NSString *reason) {
+    ti_log(@"[SleepTimer] Triggering shutdown (%@)", reason ?: @"unknown");
+    for (id p in [ti_activePlayers allObjects]) {
+        if ([p isKindOfClass:[AVPlayer class]]) {
+            AVPlayer *player = (AVPlayer *)p;
+            [player pause];
+            player.rate = 0.0;
+        }
+    }
+    [[AVAudioSession sharedInstance] setActive:NO withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation error:nil];
+    if (ti_sleepTimer) {
+        dispatch_source_cancel(ti_sleepTimer);
+        ti_sleepTimer = nil;
+    }
+    ti_sleepEndTime = 0;
+    UIApplication.sharedApplication.idleTimerDisabled = NO;
+
+    if ([TWImmortalSettings boolForKey:kTISleepLockScreen defaultValue:YES] &&
+        !ti_sleepScreenOffDone &&
+        UIApplication.sharedApplication.applicationState == UIApplicationStateActive) {
+        ti_sleepScreenOffDone = YES;
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+                                             CFSTR("com.turkbro.twimmortal.lockScreenOnce"),
+                                             NULL,
+                                             NULL,
+                                             true);
+    }
+}
+
+void TI_handleStreamEndedForSleepTimer(NSString *reason) {
+    if (![TWImmortalSettings boolForKey:kTISleepStopOnStreamEnd defaultValue:YES]) {
+        return;
+    }
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (TI_sleepTimerRemainingSeconds() > 0 && !ti_sleepScreenOffDone) {
+            ti_triggerSleepShutdown(reason);
+        }
+    });
+}
+
+void TI_registerActivePlayer(id player) {
+    if (!player) return;
+    if (!ti_activePlayers) {
+        ti_activePlayers = [NSHashTable weakObjectsHashTable];
+    }
+    if (![ti_activePlayers containsObject:player]) {
+        [ti_activePlayers addObject:player];
+    }
+}
+
+NSInteger TI_sleepTimerRemainingSeconds(void) {
+    if (ti_sleepEndTime <= 0) return 0;
+    NSTimeInterval rem = ti_sleepEndTime - [NSDate timeIntervalSinceReferenceDate];
+    if (rem <= 0) {
+        return 0;
+    }
+    return (NSInteger)ceil(rem);
+}
+
+void TI_setSleepTimerMinutes(NSInteger minutes) {
+    if (ti_sleepTimer) {
+        dispatch_source_cancel(ti_sleepTimer);
+        ti_sleepTimer = nil;
+    }
+    if (minutes <= 0) {
+        ti_sleepEndTime = 0;
+        ti_sleepScreenOffDone = NO;
+        return;
+    }
+    ti_sleepScreenOffDone = NO;
+    ti_sleepEndTime = [NSDate timeIntervalSinceReferenceDate] + (minutes * 60.0);
+    ti_sleepTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
+    dispatch_source_set_timer(ti_sleepTimer,
+                              dispatch_time(DISPATCH_TIME_NOW, (int64_t)(minutes * 60 * NSEC_PER_SEC)),
+                              DISPATCH_TIME_FOREVER,
+                              1 * NSEC_PER_SEC);
+    dispatch_source_set_event_handler(ti_sleepTimer, ^{
+        ti_triggerSleepShutdown(@"timer expired");
+    });
+    dispatch_resume(ti_sleepTimer);
+    ti_log(@"[SleepTimer] Scheduled for %ld minutes", (long)minutes);
+}
+
+%hook AVPlayer
+
+- (void)play {
+    TI_registerActivePlayer(self);
+    %orig;
+}
+
+- (void)setRate:(float)rate {
+    if (rate > 0.0f) {
+        TI_registerActivePlayer(self);
+    }
+    %orig(rate);
+}
+
+%end
+
+// ─── Audio-Only Mode Helper ─────────────────────────────────────────────────
+
+%hook TWHLSResource
+
++ (id)URLWithAllowAudioOnly:(BOOL)allowAudioOnly allowSource:(BOOL)allowSource deviceMaxAVCLevel:(BOOL)level {
+    if ([TWImmortalSettings boolForKey:kTIAudioOnlyMode defaultValue:NO]) {
+        allowAudioOnly = YES;
+    }
+    return %orig(allowAudioOnly, allowSource, level);
+}
+
++ (id)URLWithAllowAudioOnly:(BOOL)allowAudioOnly allowSource:(BOOL)allowSource maxAVCLevel:(id)level {
+    if ([TWImmortalSettings boolForKey:kTIAudioOnlyMode defaultValue:NO]) {
+        allowAudioOnly = YES;
+    }
+    return %orig(allowAudioOnly, allowSource, level);
+}
+
+%end
+
+// ─── Block Offline Autoplay & Up-Next Recommendations ────────────────────────
+
+%hook TWTheaterPlayerRecommendationsView
+
+- (void)startCountdownFromBeginning {
+    TI_handleStreamEndedForSleepTimer(@"offline recommendations countdown");
+    if ([TWImmortalSettings boolForKey:kTIBlockOfflineAutoplay defaultValue:YES]) {
+        [self stopCountdown];
+        [self didTapCancel:nil];
+        return;
+    }
+    %orig;
+}
+
+- (void)didMoveToSuperview {
+    %orig;
+    if (self.window && !self.hidden && self.alpha > 0.0) {
+        TI_handleStreamEndedForSleepTimer(@"offline recommendations shown");
+    }
+    if ([TWImmortalSettings boolForKey:kTIBlockOfflineAutoplay defaultValue:YES]) {
+        self.hidden = YES;
+        self.alpha = 0.0;
+    }
+}
+
+%end
+
+%hook _TtC6Twitch18AutoplayController
+
+- (void)shouldAutoLoadVideoContentDidChange {
+    if ([TWImmortalSettings boolForKey:kTIBlockOfflineAutoplay defaultValue:YES]) {
+        return;
+    }
+    %orig;
+}
+
+%end
+
+// ─── Hide Subscribe & Gift Sub Buttons ──────────────────────────────────────
+
+static void ti_hideIvarView(id obj, const char *ivarName) {
+    if (!obj) return;
+    Ivar iv = class_getInstanceVariable([obj class], ivarName);
+    if (!iv) return;
+    id sub = object_getIvar(obj, iv);
+    if ([sub isKindOfClass:[UIView class]]) {
+        UIView *v = (UIView *)sub;
+        v.hidden = YES;
+        v.alpha = 0.0;
+    }
+}
+
+%hook _TtCC6Twitch34LeaderboardTopTabBarViewController10FooterView
+
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideSubscribe defaultValue:NO]) {
+        self.hidden = YES;
+        self.alpha = 0.0;
+    }
+}
+
+%end
+
+// ─── Auto-Accept Chat Rules & Mature Content Gates ──────────────────────────
+
+%hook _TtC6Twitch16ChatRulesManager
+
+- (id)initWithChannelID:(unsigned int)channelID {
+    if (channelID > 0 && [TWImmortalSettings boolForKey:kTIAutoAcceptChatRules defaultValue:YES]) {
+        NSUserDefaults *defs = [NSUserDefaults standardUserDefaults];
+        NSArray *existing = [defs arrayForKey:@"tv.twitch.chatRulesAcknowledged"];
+        NSNumber *chNum = @(channelID);
+        if (![existing containsObject:chNum]) {
+            NSMutableArray *updated = existing ? [existing mutableCopy] : [NSMutableArray array];
+            [updated addObject:chNum];
+            [defs setObject:updated forKey:@"tv.twitch.chatRulesAcknowledged"];
+        }
+    }
+    return %orig(channelID);
+}
+
+%end
+
+static char ti_rulesAutoAcceptedKey;
+
+static UIButton *ti_findAcceptButtonInView(UIView *view) {
+    if (!view) return nil;
+    UIButton *best = nil;
+    for (UIView *sub in view.subviews) {
+        if (sub.hidden || sub.alpha < 0.05) continue;
+        if ([sub isKindOfClass:[UIButton class]]) {
+            UIButton *btn = (UIButton *)sub;
+            if (btn.enabled && btn.userInteractionEnabled) {
+                NSString *title = btn.currentTitle ?: btn.titleLabel.text ?: @"";
+                if (title.length > 0) {
+                    return btn;
+                }
+                if (!best) best = btn;
+            }
+        }
+        UIButton *nested = ti_findAcceptButtonInView(sub);
+        if (nested) return nested;
+    }
+    return best;
+}
+
+%hook _TtC6Twitch30ChannelChatRulesViewController
+
+- (void)viewDidAppear:(BOOL)animated {
+    %orig;
+    if (![TWImmortalSettings boolForKey:kTIAutoAcceptChatRules defaultValue:YES]) {
+        return;
+    }
+    if ([objc_getAssociatedObject(self, &ti_rulesAutoAcceptedKey) boolValue]) {
+        return;
+    }
+    objc_setAssociatedObject(self, &ti_rulesAutoAcceptedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        _TtC6Twitch30ChannelChatRulesViewController *strongSelf = weakSelf;
+        if (!strongSelf || !strongSelf.view.window) return;
+        UIButton *acceptBtn = ti_findAcceptButtonInView(strongSelf.view);
+        if ([strongSelf respondsToSelector:@selector(handleButton:)]) {
+            [strongSelf handleButton:acceptBtn];
+        } else if (acceptBtn) {
+            [acceptBtn sendActionsForControlEvents:UIControlEventTouchUpInside];
+        }
+    });
+}
+
+%end
+
+%hook _TtC6Twitch31MatureContentFlaggingBannerView
+
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIAutoDismissPrompts defaultValue:NO]) {
+        self.hidden = YES;
+        self.alpha = 0.0;
+    }
+}
+
+%end
+
+%hook _TtC6Twitch24MatureContentWarningView
+
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIAutoDismissPrompts defaultValue:NO]) {
+        self.hidden = YES;
+        self.alpha = 0.0;
+    }
+}
+
+%end
+
+// ─── Keep Deleted Messages (Anti-Delete) ────────────────────────────────────
+
+%hook _TtC6Twitch31ChannelChatConnectionController
+
+- (BOOL)deleteMessageWithID:(id)msgID {
+    if ([TWImmortalSettings boolForKey:kTIKeepDeletedMessages defaultValue:YES]) {
+        return NO;
+    }
+    return %orig;
+}
+
+- (void)clearMessagesFromUserWithID:(unsigned int)uid {
+    if ([TWImmortalSettings boolForKey:kTIKeepDeletedMessages defaultValue:YES]) {
+        return;
+    }
+    %orig;
+}
+
+- (void)clearMessagesFromChatLog:(id)log {
+    if ([TWImmortalSettings boolForKey:kTIKeepDeletedMessages defaultValue:YES]) {
+        return;
+    }
+    %orig;
+}
+
+%end
+
+%hook TWTwitchChatAdapter
+
+- (void)chatChannelMessageDeletedForUser:(unsigned int)u channel:(unsigned int)ch deletedMessageID:(id)mid senderLoginName:(id)s messageContent:(id)c {
+    if ([TWImmortalSettings boolForKey:kTIKeepDeletedMessages defaultValue:YES]) {
+        return;
+    }
+    %orig;
+}
+
+- (void)chatChannelUserMessagesClearedForMaybeUser:(id)u channel:(id)ch clearUser:(id)cu {
+    if ([TWImmortalSettings boolForKey:kTIKeepDeletedMessages defaultValue:YES]) {
+        return;
+    }
+    %orig;
+}
+
+%end
+
+// ─── Confirm Follow / Unfollow + Hide Subscribe Buttons ─────────────────────
+
+static BOOL ti_bypassFollowConfirm = NO;
+
+static UIViewController *ti_topViewController(void) {
+    UIWindow *keyWin = nil;
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if ([scene isKindOfClass:[UIWindowScene class]] && scene.activationState == UISceneActivationStateForegroundActive) {
+            for (UIWindow *w in ((UIWindowScene *)scene).windows) {
+                if (w.isKeyWindow) { keyWin = w; break; }
+            }
+        }
+        if (keyWin) break;
+    }
+    UIViewController *vc = keyWin.rootViewController;
+    while (vc.presentedViewController) {
+        vc = vc.presentedViewController;
+    }
+    return vc;
+}
+
+void TI_showToast(NSString *message) {
+    if (!message.length) return;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        UIWindow *keyWin = nil;
+        for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+            if ([scene isKindOfClass:[UIWindowScene class]] && scene.activationState == UISceneActivationStateForegroundActive) {
+                for (UIWindow *w in ((UIWindowScene *)scene).windows) {
+                    if (w.isKeyWindow) { keyWin = w; break; }
+                }
+            }
+            if (keyWin) break;
+        }
+        if (!keyWin) return;
+
+        UILabel *toast = [[UILabel alloc] init];
+        toast.text = message;
+        toast.textColor = [UIColor whiteColor];
+        toast.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.82];
+        toast.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightSemibold];
+        toast.textAlignment = NSTextAlignmentCenter;
+        toast.numberOfLines = 2;
+        toast.layer.cornerRadius = 16.0;
+        toast.clipsToBounds = YES;
+        toast.alpha = 0.0;
+
+        CGSize fit = [toast sizeThatFits:CGSizeMake(keyWin.bounds.size.width - 64.0, 60.0)];
+        CGFloat w = MIN(keyWin.bounds.size.width - 48.0, fit.width + 28.0);
+        CGFloat h = MAX(34.0, fit.height + 14.0);
+        CGFloat y = keyWin.bounds.size.height - keyWin.safeAreaInsets.bottom - h - 76.0;
+        toast.frame = CGRectMake((keyWin.bounds.size.width - w) / 2.0, y, w, h);
+        [keyWin addSubview:toast];
+
+        [UIView animateWithDuration:0.2 animations:^{
+            toast.alpha = 1.0;
+        } completion:^(BOOL finished) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                [UIView animateWithDuration:0.25 animations:^{
+                    toast.alpha = 0.0;
+                } completion:^(BOOL done) {
+                    [toast removeFromSuperview];
+                }];
+            });
+        }];
+    });
+}
+
+// ─── Chat / Player Sleep Timer Custom Duration Integration ──────────────────
+
+static char ti_isSleepSheetKey;
+static BOOL ti_checkingSleepSheet = NO;
+static void ti_collectLabelsAndImages(UIView *view, NSMutableArray<UILabel *> *labels, NSMutableArray<UIImageView *> *images);
+
+static BOOL ti_textHasSleepHeader(NSString *txt) {
+    if (!txt.length) return NO;
+    NSString *low = txt.lowercaseString;
+    return [low containsString:@"sleep timer"] || [low containsString:@"uyku zamanlay"];
+}
+
+static UITableView *ti_findTableViewInView(UIView *view) {
+    if (!view) return nil;
+    if ([view isKindOfClass:[UITableView class]]) return (UITableView *)view;
+    for (UIView *sub in view.subviews) {
+        UITableView *tv = ti_findTableViewInView(sub);
+        if (tv) return tv;
+    }
+    return nil;
+}
+
+static BOOL ti_isSleepTimerCoreUISheet(UIViewController *vc, UITableView *tableView) {
+    if (!vc) return NO;
+    NSNumber *cached = objc_getAssociatedObject(vc, &ti_isSleepSheetKey);
+    if (cached != nil) return [cached boolValue];
+    if (ti_checkingSleepSheet) return NO;
+
+    ti_checkingSleepSheet = YES;
+    BOOL matched = ti_textHasSleepHeader(vc.title) || ti_textHasSleepHeader(vc.navigationItem.title);
+
+    if (!matched && vc.isViewLoaded && vc.view) {
+        NSMutableString *txt = [NSMutableString string];
+        ti_collectLabelsText(vc.view, txt);
+        matched = ti_textHasSleepHeader(txt);
+    }
+    ti_checkingSleepSheet = NO;
+
+    if (matched) {
+        objc_setAssociatedObject(vc, &ti_isSleepSheetKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return matched;
+}
+
+static NSInteger ti_parseMinutesFromText(NSString *text) {
+    if (!text.length) return -1;
+    NSString *low = text.lowercaseString;
+    if ([low containsString:@"off"] || [low containsString:@"kapal"]) {
+        return 0;
+    }
+    NSScanner *scanner = [NSScanner scannerWithString:low];
+    scanner.charactersToBeSkipped = [[NSCharacterSet decimalDigitCharacterSet] invertedSet];
+    NSInteger val = 0;
+    if (![scanner scanInteger:&val] || val <= 0) return -1;
+    if ([low containsString:@"hour"] || [low containsString:@"hr"] || [low containsString:@"saat"]) {
+        return val * 60;
+    }
+    return val;
+}
+
+%hook _TtC12TwitchCoreUI25ActionSheetViewController
+
+- (void)viewDidAppear:(BOOL)animated {
+    %orig;
+    UITableView *tv = ti_findTableViewInView(self.view);
+    if (!objc_getAssociatedObject(self, &ti_isSleepSheetKey) && tv) {
+        NSInteger durationHits = 0;
+        BOOL hasOff = NO;
+        BOOL hasHeader = ti_isSleepTimerCoreUISheet(self, tv);
+        if (!hasHeader) {
+            for (UITableViewCell *cell in tv.visibleCells) {
+                NSMutableString *txt = [NSMutableString string];
+                ti_collectLabelsText(cell.contentView, txt);
+                NSString *low = txt.lowercaseString;
+                if (ti_textHasSleepHeader(low)) hasHeader = YES;
+                if ([low containsString:@"off"] || [low containsString:@"kapal"]) hasOff = YES;
+                if ([low containsString:@"15 min"] || [low containsString:@"30 min"] ||
+                    [low containsString:@"45 min"] || [low containsString:@"1 hour"] ||
+                    [low containsString:@"15 dk"] || [low containsString:@"30 dk"]) {
+                    durationHits++;
+                }
+            }
+        }
+        if (hasHeader || (hasOff && durationHits >= 2)) {
+            objc_setAssociatedObject(self, &ti_isSleepSheetKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            [tv reloadData];
+        }
+    }
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    NSInteger rows = %orig(tableView, section);
+    if (ti_isSleepTimerCoreUISheet(self, tableView)) {
+        NSInteger lastSec = [self numberOfSectionsInTableView:tableView] - 1;
+        if (section == lastSec) {
+            return rows + 1;
+        }
+    }
+    return rows;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    if (ti_isSleepTimerCoreUISheet(self, tableView)) {
+        NSInteger lastSec = [self numberOfSectionsInTableView:tableView] - 1;
+        NSInteger origRows = [self tableView:tableView numberOfRowsInSection:lastSec] - 1;
+        if (indexPath.section == lastSec && indexPath.row == origRows) {
+            UITableViewCell *cell = nil;
+            if (origRows > 0) {
+                cell = %orig(tableView, [NSIndexPath indexPathForRow:origRows - 1 inSection:lastSec]);
+            }
+            if (!cell) {
+                cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"TISleepCustomCell"];
+            }
+            NSInteger rem = TI_sleepTimerRemainingSeconds();
+            NSString *label = (rem > 0)
+                ? [NSString stringWithFormat:@"Slider & Custom… (%ldm left)", (long)((rem + 59) / 60)]
+                : @"Slider & Custom…";
+
+            NSMutableArray<UILabel *> *labels = [NSMutableArray array];
+            NSMutableArray<UIImageView *> *images = [NSMutableArray array];
+            ti_collectLabelsAndImages(cell.contentView, labels, images);
+            if (labels.count > 0) {
+                labels.firstObject.text = label;
+                for (NSUInteger i = 1; i < labels.count; i++) labels[i].text = nil;
+            } else {
+                cell.textLabel.text = label;
+            }
+            if (images.count > 0) {
+                if (@available(iOS 13.0, *)) {
+                    images.firstObject.image = [UIImage systemImageNamed:@"timer"];
+                }
+            }
+            return cell;
+        }
+    }
+    return %orig(tableView, indexPath);
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    if (ti_isSleepTimerCoreUISheet(self, tableView)) {
+        NSInteger lastSec = [self numberOfSectionsInTableView:tableView] - 1;
+        NSInteger origRows = [self tableView:tableView numberOfRowsInSection:lastSec] - 1;
+        if (indexPath.section == lastSec && indexPath.row == origRows) {
+            [tableView deselectRowAtIndexPath:indexPath animated:YES];
+            UIViewController *presenter = self.presentingViewController ?: ti_topViewController();
+            [self dismissViewControllerAnimated:YES completion:^{
+                TI_presentSleepTimerSheetFromViewController(presenter, nil);
+            }];
+            return;
+        }
+        UITableViewCell *cell = [tableView cellForRowAtIndexPath:indexPath];
+        if (cell) {
+            NSMutableString *txt = [NSMutableString string];
+            ti_collectLabelsText(cell.contentView, txt);
+            NSInteger mins = ti_parseMinutesFromText(txt);
+            if (mins >= 0) {
+                TI_setSleepTimerMinutes(mins);
+            }
+        }
+    }
+    %orig(tableView, indexPath);
+}
+
+%end
+
+static void ti_confirmFollowAction(void (^proceed)(void)) {
+    UIViewController *top = ti_topViewController();
+    if (!top) {
+        ti_bypassFollowConfirm = YES;
+        proceed();
+        ti_bypassFollowConfirm = NO;
+        return;
+    }
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Confirm Follow"
+                                                                   message:@"Follow or unfollow this channel?"
+                                                            preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Confirm" style:UIAlertActionStyleDefault handler:^(UIAlertAction * _Nonnull action) {
+        ti_bypassFollowConfirm = YES;
+        proceed();
+        ti_bypassFollowConfirm = NO;
+    }]];
+    [top presentViewController:alert animated:YES completion:nil];
+}
+
+%hook _TtC6Twitch31TheaterVideoContentMetadataView
+
+- (void)didMoveToWindow {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideSubscribe defaultValue:NO]) {
+        ti_hideIvarView(self, "subscribeIconButton");
+    }
+}
+
+- (void)layoutSubviews {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideSubscribe defaultValue:NO]) {
+        ti_hideIvarView(self, "subscribeIconButton");
+    }
+}
+
+- (void)followButtonPressed {
+    if ([TWImmortalSettings boolForKey:kTIConfirmFollow defaultValue:NO] && !ti_bypassFollowConfirm) {
+        ti_confirmFollowAction(^{
+            [self followButtonPressed];
+        });
+        return;
+    }
+    %orig;
+}
+
+%end
+
+%hook _TtC6Twitch15ProfileInfoView
+
+- (void)didMoveToWindow {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideSubscribe defaultValue:NO]) {
+        ti_hideIvarView(self, "$__lazy_storage_$_subscribeButton");
+    }
+}
+
+- (void)layoutSubviews {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideSubscribe defaultValue:NO]) {
+        ti_hideIvarView(self, "$__lazy_storage_$_subscribeButton");
+    }
+}
+
+- (void)followButtonTapped {
+    if ([TWImmortalSettings boolForKey:kTIConfirmFollow defaultValue:NO] && !ti_bypassFollowConfirm) {
+        ti_confirmFollowAction(^{
+            [self followButtonTapped];
+        });
+        return;
+    }
+    %orig;
+}
+
+%end
+
+%hook _TtC6Twitch8ChatRaid
+
+- (id)initWithCurrentUserID:(unsigned int)userID sourceChannelID:(unsigned int)channelID listenForUpdates:(BOOL)listenForUpdates {
+    if ([TWImmortalSettings boolForKey:kTIDisableRaids defaultValue:YES]) {
+        listenForUpdates = NO;
+    }
+    return %orig(userID, channelID, listenForUpdates);
+}
+
+%end
+
+%hook _TtC6Twitch15ChatRaidManager
+
+- (void)chatControllerCreatedChatRaidWithNotification:(id)notification {
+    if ([TWImmortalSettings boolForKey:kTIDisableRaids defaultValue:YES]) {
+        TI_LOG("Blocked ChatRaidManager notification handling");
+        return;
+    }
+    %orig;
+}
+
+%end
+
+%hook TWChatRaidContainer
+
+- (void)addChatRaid:(id)chatRaid {
+    if ([TWImmortalSettings boolForKey:kTIDisableRaids defaultValue:YES]) {
+        return;
+    }
+    %orig;
+}
+
+%end
+
+%hook _TtC6Twitch28TheaterPlaybackUICoordinator
+
+- (void)launchTheaterForLiveStream:(id)liveStream raidID:(id)raidID analyticsContext:(id)analyticsContext discoveryPath:(id)discoveryPath medium:(id)medium allowRedirectingToWatchParty:(BOOL)allowRedirectingToWatchParty osPictureInPictureDisabled:(BOOL)osPictureInPictureDisabled completion:(id)completion {
+    if ([TWImmortalSettings boolForKey:kTIDisableRaids defaultValue:YES] && raidID != nil) {
+        if (![raidID isKindOfClass:[NSString class]] || [(NSString *)raidID length] > 0) {
+            TI_LOG("Blocked raid theater redirect (raidID=%{public}@)", raidID);
+            TI_handleStreamEndedForSleepTimer(@"raid blocked while sleep timer active");
+            return;
+        }
+    }
+    %orig;
+}
+
+%end
+
+// ─── Generic Fallback View Cleanups ─────────────────────────────────────────
+
+%hook UITextField
+
+- (void)setPlaceholder:(NSString *)placeholder {
+    if ([TWImmortalSettings boolForKey:kTIHideBits defaultValue:NO]) {
+        if (placeholder && [placeholder rangeOfString:@"Cheer" options:NSCaseInsensitiveSearch].location != NSNotFound) {
+            placeholder = @"Send a message...";
+        }
+    }
+    %orig(placeholder);
+}
+
+%end
+
+%hook UIButton
+
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideClipButton defaultValue:NO]) {
+        NSString *aid = self.accessibilityIdentifier;
+        NSString *alabel = self.accessibilityLabel;
+        if ((aid && [aid rangeOfString:@"clip" options:NSCaseInsensitiveSearch].location != NSNotFound) ||
+            (alabel && [alabel rangeOfString:@"clip" options:NSCaseInsensitiveSearch].location != NSNotFound)) {
+            if ([self.superview.description containsString:@"TheaterPlayerControls"] ||
+                [self.superview.description containsString:@"VideoPosition"]) {
+                self.hidden = YES;
+                self.alpha = 0.0;
+                self.frame = CGRectZero;
+                self.userInteractionEnabled = NO;
+                
+            }
+        }
+    }
+    if ([TWImmortalSettings boolForKey:kTIHideBits defaultValue:NO]) {
+        NSString *aid = self.accessibilityIdentifier;
+        NSString *alabel = self.accessibilityLabel;
+        if ((aid && ([aid rangeOfString:@"bits" options:NSCaseInsensitiveSearch].location != NSNotFound || [aid rangeOfString:@"cheer" options:NSCaseInsensitiveSearch].location != NSNotFound)) ||
+            (alabel && ([alabel rangeOfString:@"bits" options:NSCaseInsensitiveSearch].location != NSNotFound || [alabel rangeOfString:@"cheer" options:NSCaseInsensitiveSearch].location != NSNotFound))) {
+            self.hidden = YES;
+            self.alpha = 0.0;
+            self.userInteractionEnabled = NO;
+        }
+    }
+}
+
+%end
+
+static BOOL ti_isOurRow(UIViewController *vc, UITableView *tableView, NSIndexPath *indexPath) {
+    NSInteger lastSection = [(id)vc numberOfSectionsInTableView:tableView] - 1;
+    return (indexPath.section == lastSection &&
+            indexPath.row == [(id)vc tableView:tableView numberOfRowsInSection:lastSection] - 1);
+}
+
+static void ti_collectLabelsAndImages(UIView *view, NSMutableArray<UILabel *> *labels, NSMutableArray<UIImageView *> *images) {
+    for (UIView *sub in view.subviews) {
+        if ([sub isKindOfClass:UILabel.class] && ((UILabel *)sub).text.length) {
+            [labels addObject:(UILabel *)sub];
+        }
+        if ([sub isKindOfClass:UIImageView.class]) {
+            [images addObject:(UIImageView *)sub];
+        }
+        if (sub.subviews.count > 0) {
+            ti_collectLabelsAndImages(sub, labels, images);
+        }
+    }
+}
+
+%hook _TtC6Twitch25AccountMenuViewController
+
+- (void)viewDidLoad {
+    %orig;
+    ti_log(@"AccountMenuViewController loaded, registering Settings row");
+}
+
+- (void)viewWillAppear:(BOOL)animated {
+    %orig;
+    [(UITableView *)[self.view.subviews filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(id obj, NSDictionary *bindings) {
+        return [obj isKindOfClass:UITableView.class];
+    }]].firstObject reloadData];
+}
+
+- (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {
+    if (ti_isOurRow((UIViewController *)self, tableView, indexPath)) {
+        return 50.0;
+    }
+    return %orig;
+}
+
+- (void)tableView:(UITableView *)tableView willDisplayCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)indexPath {
+    if (ti_isOurRow((UIViewController *)self, tableView, indexPath)) return;
+    %orig;
+}
+
+- (void)tableView:(UITableView *)tableView didEndDisplayingCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)indexPath {
+    if (ti_isOurRow((UIViewController *)self, tableView, indexPath)) return;
+    %orig;
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    NSInteger rows = %orig;
+    if (section == [(id)self numberOfSectionsInTableView:tableView] - 1) {
+        rows++;
+    }
+    return rows;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    NSInteger lastSection = [(id)self numberOfSectionsInTableView:tableView] - 1;
+    NSInteger ourRow = [(id)self tableView:tableView numberOfRowsInSection:lastSection] - 1;
+    
+    if (indexPath.section != lastSection || indexPath.row != ourRow) {
+        return %orig;
+    }
+    
+    UITableViewCell *cell = nil;
+    if (ourRow >= 1) {
+        NSIndexPath *template = [NSIndexPath indexPathForRow:ourRow - 1 inSection:lastSection];
+        cell = %orig(tableView, template);
+    }
+    if (!cell) {
+        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"TWImmortalCell"];
+    }
+    
+    UIImage *shieldImage = [UIImage systemImageNamed:@"bolt.shield.fill"];
+    if (!shieldImage) shieldImage = [UIImage systemImageNamed:@"shield.fill"];
+    
+    NSMutableArray<UILabel *> *labels = [NSMutableArray array];
+    NSMutableArray<UIImageView *> *images = [NSMutableArray array];
+    ti_collectLabelsAndImages(cell.contentView, labels, images);
+    
+    if (labels.count > 0) {
+        labels.firstObject.text = @"TWImmortal";
+        for (NSUInteger i = 1; i < labels.count; i++) labels[i].text = nil;
+        if (cell.textLabel && cell.textLabel != labels.firstObject) {
+            cell.textLabel.text = nil;
+        }
+    } else {
+        cell.textLabel.text = @"TWImmortal";
+    }
+    
+    if (images.count > 0) {
+        images.firstObject.image = shieldImage;
+        if (cell.imageView && cell.imageView != images.firstObject) {
+            cell.imageView.image = nil;
+        }
+    } else {
+        cell.imageView.image = shieldImage;
+    }
+    
+    UIImage *chevronImg = [UIImage systemImageNamed:@"chevron.right"];
+    UIImageView *chevronView = [[UIImageView alloc] initWithImage:chevronImg];
+    chevronView.tintColor = [UIColor secondaryLabelColor];
+    [chevronView sizeToFit];
+    cell.accessoryView = chevronView;
+    ti_log(@"Injected TWImmortal Settings row into AccountMenuViewController");
+    
+    return cell;
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    if (ti_isOurRow((UIViewController *)self, tableView, indexPath)) {
+        [tableView deselectRowAtIndexPath:indexPath animated:YES];
+        TWImmortalSettingsViewController *settingsVC = [TWImmortalSettingsViewController controller];
+        [self.navigationController pushViewController:settingsVC animated:YES];
+        return;
+    }
+    %orig;
+}
+
+%end
+
+// ─── Player Gear Menu (TheaterOptionsHostingViewController) Settings Entry ──
+
+static char ti_theaterFooterBarKey;
+static char ti_theaterScrollInsetKey;
+
+static void ti_applyBottomInsetToScrollViews(UIView *root, UIView *excludeView, CGFloat extraBottom) {
+    if (!root || root == excludeView) return;
+    if ([root isKindOfClass:[UIScrollView class]]) {
+        UIScrollView *sv = (UIScrollView *)root;
+        if (![objc_getAssociatedObject(sv, &ti_theaterScrollInsetKey) boolValue]) {
+            objc_setAssociatedObject(sv, &ti_theaterScrollInsetKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            UIEdgeInsets ci = sv.contentInset;
+            if (ci.bottom < extraBottom) {
+                ci.bottom = extraBottom;
+                sv.contentInset = ci;
+            }
+            UIEdgeInsets si = sv.verticalScrollIndicatorInsets;
+            if (si.bottom < extraBottom) {
+                si.bottom = extraBottom;
+                sv.verticalScrollIndicatorInsets = si;
+            }
+        }
+    }
+    for (UIView *sub in root.subviews) {
+        ti_applyBottomInsetToScrollViews(sub, excludeView, extraBottom);
+    }
+}
+
+%hook _TtC6Twitch35TheaterOptionsHostingViewController
+
+- (void)viewDidLoad {
+    %orig;
+    [self ti_ensureTWImmortalFooterBar];
+}
+
+- (void)viewDidLayoutSubviews {
+    %orig;
+    UIView *bar = [self ti_ensureTWImmortalFooterBar];
+    if (bar) {
+        [self.view bringSubviewToFront:bar];
+        ti_applyBottomInsetToScrollViews(self.view, bar, 60.0);
+    }
+}
+
+%new
+- (UIView *)ti_ensureTWImmortalFooterBar {
+    UIView *existing = objc_getAssociatedObject(self, &ti_theaterFooterBarKey);
+    if (existing) {
+        UILabel *badge = [existing viewWithTag:102];
+        if ([badge isKindOfClass:[UILabel class]]) {
+            NSInteger rem = TI_sleepTimerRemainingSeconds();
+            badge.text = (rem > 0) ? [NSString stringWithFormat:@"%ldm", (long)((rem + 59) / 60)] : @"";
+            badge.hidden = (rem <= 0);
+        }
+        return existing;
+    }
+
+    UIView *container = [[UIView alloc] init];
+    container.translatesAutoresizingMaskIntoConstraints = NO;
+    container.backgroundColor = TI_colorSurface();
+
+    UIView *sep = [[UIView alloc] init];
+    sep.backgroundColor = TI_colorSeparator();
+    sep.translatesAutoresizingMaskIntoConstraints = NO;
+    [container addSubview:sep];
+
+    UIControl *tapRow = [[UIControl alloc] init];
+    tapRow.translatesAutoresizingMaskIntoConstraints = NO;
+    [tapRow addTarget:self action:@selector(ti_openSettingsFromTheaterOptions) forControlEvents:UIControlEventTouchUpInside];
+    [container addSubview:tapRow];
+
+    UIImage *shieldImg = nil;
+    if (@available(iOS 13.0, *)) {
+        shieldImg = [UIImage systemImageNamed:@"bolt.shield.fill"];
+        if (!shieldImg) shieldImg = [UIImage systemImageNamed:@"shield.fill"];
+    }
+    UIImageView *icon = [[UIImageView alloc] initWithImage:shieldImg];
+    icon.tintColor = TI_colorPurple();
+    icon.contentMode = UIViewContentModeScaleAspectFit;
+    icon.translatesAutoresizingMaskIntoConstraints = NO;
+    [tapRow addSubview:icon];
+
+    UILabel *titleLbl = [[UILabel alloc] init];
+    titleLbl.text = @"TWImmortal Settings";
+    titleLbl.font = [UIFont systemFontOfSize:15.5 weight:UIFontWeightSemibold];
+    titleLbl.textColor = TI_colorTextPrimary();
+    titleLbl.translatesAutoresizingMaskIntoConstraints = NO;
+    [tapRow addSubview:titleLbl];
+
+    UILabel *badge = [[UILabel alloc] init];
+    badge.tag = 102;
+    badge.font = [UIFont monospacedDigitSystemFontOfSize:12.5 weight:UIFontWeightSemibold];
+    badge.textColor = TI_colorPurple();
+    badge.translatesAutoresizingMaskIntoConstraints = NO;
+    NSInteger rem = TI_sleepTimerRemainingSeconds();
+    badge.text = (rem > 0) ? [NSString stringWithFormat:@"%ldm", (long)((rem + 59) / 60)] : @"";
+    badge.hidden = (rem <= 0);
+    [tapRow addSubview:badge];
+
+    UIImage *chevImg = nil;
+    if (@available(iOS 13.0, *)) {
+        chevImg = [UIImage systemImageNamed:@"chevron.right"];
+    }
+    UIImageView *chev = [[UIImageView alloc] initWithImage:chevImg];
+    chev.tintColor = TI_colorTextSecondary();
+    chev.contentMode = UIViewContentModeScaleAspectFit;
+    chev.translatesAutoresizingMaskIntoConstraints = NO;
+    [tapRow addSubview:chev];
+
+    [self.view addSubview:container];
+    [NSLayoutConstraint activateConstraints:@[
+        [container.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [container.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [container.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+
+        [sep.topAnchor constraintEqualToAnchor:container.topAnchor],
+        [sep.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
+        [sep.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
+        [sep.heightAnchor constraintEqualToConstant:0.5],
+
+        [tapRow.topAnchor constraintEqualToAnchor:sep.bottomAnchor],
+        [tapRow.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
+        [tapRow.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
+        [tapRow.bottomAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.bottomAnchor],
+        [tapRow.heightAnchor constraintEqualToConstant:52.0],
+
+        [icon.leadingAnchor constraintEqualToAnchor:tapRow.leadingAnchor constant:16.0],
+        [icon.centerYAnchor constraintEqualToAnchor:tapRow.centerYAnchor],
+        [icon.widthAnchor constraintEqualToConstant:22.0],
+        [icon.heightAnchor constraintEqualToConstant:22.0],
+
+        [titleLbl.leadingAnchor constraintEqualToAnchor:icon.trailingAnchor constant:12.0],
+        [titleLbl.centerYAnchor constraintEqualToAnchor:tapRow.centerYAnchor],
+
+        [badge.leadingAnchor constraintGreaterThanOrEqualToAnchor:titleLbl.trailingAnchor constant:8.0],
+        [badge.centerYAnchor constraintEqualToAnchor:tapRow.centerYAnchor],
+        [badge.trailingAnchor constraintEqualToAnchor:chev.leadingAnchor constant:-8.0],
+
+        [chev.trailingAnchor constraintEqualToAnchor:tapRow.trailingAnchor constant:-16.0],
+        [chev.centerYAnchor constraintEqualToAnchor:tapRow.centerYAnchor],
+        [chev.widthAnchor constraintEqualToConstant:14.0],
+        [chev.heightAnchor constraintEqualToConstant:14.0]
+    ]];
+
+    objc_setAssociatedObject(self, &ti_theaterFooterBarKey, container, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return container;
+}
+
+%new
+- (void)ti_openSettingsFromTheaterOptions {
+    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:[TWImmortalSettingsViewController controller]];
+    nav.modalPresentationStyle = UIModalPresentationPageSheet;
+    [self presentViewController:nav animated:YES completion:nil];
+}
+
+%end
+
+// ─── Tweak Initialization ────────────────────────────────────────────────────
+
+%ctor {
+    @autoreleasepool {
+        %init;
+        if (objc_getClass("__NSURLSessionWebSocketTask")) {
+            %init(PrivateWS);
+        }
+        TI_LOG("TWImmortal loaded in %{public}@", NSProcessInfo.processInfo.processName);
+        ti_log(@"TWImmortal initialized in process: %@ (PID %d)", NSProcessInfo.processInfo.processName, getpid());
+        
+        if ([TWImmortalSettings boolForKey:kTIHideStoriesDescriptions defaultValue:NO] ||
+            [TWImmortalSettings boolForKey:kTIHideStories defaultValue:NO]) {
+            [[NSUserDefaults standardUserDefaults] setBool:YES forKey:@"StoryCreatorHomeCallout_Dismissed"];
+            [[NSUserDefaults standardUserDefaults] synchronize];
+        }
+
+        
+        TI_initDrops();
+    }
+}

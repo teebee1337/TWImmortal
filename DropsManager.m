@@ -109,6 +109,19 @@ static NSDictionary *ti_getGQLHeaders(void) {
     return h;
 }
 
+static void ti_applyGQLHeaders(NSMutableURLRequest *req, NSDictionary *headers) {
+    for (NSString *k in headers) {
+        NSString *lk = k.lowercaseString;
+        if ([lk isEqualToString:@"content-length"] ||
+            [lk isEqualToString:@"content-type"] ||
+            [lk isEqualToString:@"host"]) {
+            continue;
+        }
+        [req setValue:headers[k] forHTTPHeaderField:k];
+    }
+    [req setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+}
+
 // ─── Drop Claiming Engine ───────────────────────────────────────────────────
 
 static void ti_claimDrop(NSString *dropInstanceID, NSString *dropName) {
@@ -123,13 +136,13 @@ static void ti_claimDrop(NSString *dropInstanceID, NSString *dropName) {
         if ([ti_claimedDropIDs containsObject:dropInstanceID]) {
             return;
         }
-        [ti_claimedDropIDs addObject:dropInstanceID];
-        
+
         NSDictionary *headers = ti_getGQLHeaders();
         if (!headers) {
             TI_DROPS_LOG("Cannot claim drop %{public}@: no GQL headers stashed yet", dropInstanceID);
             return;
         }
+        [ti_claimedDropIDs addObject:dropInstanceID];
         
         NSDictionary *body = @{
             @"operationName": @"ClaimDropRewards",
@@ -145,10 +158,7 @@ static void ti_claimDrop(NSString *dropInstanceID, NSString *dropName) {
         NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://gql.twitch.tv/gql"]];
         req.HTTPMethod = @"POST";
         req.HTTPBody = jsonData;
-        for (NSString *k in headers) {
-            [req setValue:headers[k] forHTTPHeaderField:k];
-        }
-        [req setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+        ti_applyGQLHeaders(req, headers);
         
         TI_DROPS_LOG("Sending claim for drop %{public}@ (%{public}@)", dropInstanceID, dropName ?: @"unknown");
         NSLog(@"[TWImmortal-Drops] Sending claim for drop %@ (%@)", dropInstanceID, dropName ?: @"unknown");
@@ -298,10 +308,7 @@ void TI_checkInventoryAndClaimAll(void) {
     NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://gql.twitch.tv/gql"]];
     req.HTTPMethod = @"POST";
     req.HTTPBody = jsonData;
-    for (NSString *k in headers) {
-        [req setValue:headers[k] forHTTPHeaderField:k];
-    }
-    [req setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    ti_applyGQLHeaders(req, headers);
 
     [[ti_dropsSession() dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         if (!error && data.length) {
@@ -339,10 +346,7 @@ static void ti_sendPointClaim(NSString *claimID, NSString *channelID) {
     NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://gql.twitch.tv/gql"]];
     req.HTTPMethod = @"POST";
     req.HTTPBody = jsonData;
-    for (NSString *k in headers) {
-        [req setValue:headers[k] forHTTPHeaderField:k];
-    }
-    [req setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    ti_applyGQLHeaders(req, headers);
 
     TI_DROPS_LOG("Claiming bonus channel points claimID=%{public}@ channel=%{public}@", claimID, channelID);
     TI_fileLog([NSString stringWithFormat:@"Claiming bonus channel points claimID=%@ channel=%@", claimID, channelID]);

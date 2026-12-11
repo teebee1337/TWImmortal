@@ -6,6 +6,7 @@
 #import <objc/runtime.h>
 #import <objc/message.h>
 #import <os/log.h>
+#import <os/lock.h>
 #import <Network/Network.h>
 #import <Security/Security.h>
 #import <arpa/inet.h>
@@ -215,6 +216,26 @@ static NSDictionary *TIParseProxyAddress(NSString *address) {
         @"pass" : url.password ?: @""
     };
 }
+
+@interface TIProxyAuthDelegate : NSObject <NSURLSessionTaskDelegate>
+@property (nonatomic, copy) NSString *username;
+@property (nonatomic, copy) NSString *password;
+@end
+
+@implementation TIProxyAuthDelegate
+
+- (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task didReceiveChallenge:(NSURLAuthenticationChallenge *)challenge completionHandler:(void (^)(NSURLSessionAuthChallengeDisposition, NSURLCredential * _Nullable))completionHandler {
+    if (challenge.protectionSpace.isProxy && self.username.length > 0 && challenge.previousFailureCount == 0) {
+        NSURLCredential *cred = [NSURLCredential credentialWithUser:self.username
+                                                           password:(self.password ?: @"")
+                                                        persistence:NSURLCredentialPersistenceNone];
+        completionHandler(NSURLSessionAuthChallengeUseCredential, cred);
+        return;
+    }
+    completionHandler(NSURLSessionAuthChallengePerformDefaultHandling, nil);
+}
+
+@end
 
 @interface TIAssetResourceLoaderDelegate : NSObject <AVAssetResourceLoaderDelegate>
 @end
@@ -432,7 +453,7 @@ static void ti_fetchHTTPSViaIP(NSURLRequest *request, NSString *ipv4, void (^com
     nw_parameters_t params = nw_parameters_create_secure_tcp(tlsBlock, NW_PARAMETERS_DEFAULT_CONFIGURATION);
     nw_endpoint_t endpoint = nw_endpoint_create_host(ipv4.UTF8String, "443");
     nw_connection_t conn = nw_connection_create(endpoint, params);
-    dispatch_queue_t q = dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0);
+    dispatch_queue_t q = dispatch_queue_create("com.turkbro.twimmortal.doh.conn", DISPATCH_QUEUE_SERIAL);
     nw_connection_set_queue(conn, q);
 
     __block BOOL finished = NO;
@@ -478,7 +499,8 @@ static void ti_fetchHTTPSViaIP(NSURLRequest *request, NSString *ipv4, void (^com
                 }
                 NSString *hdrStr = [[NSString alloc] initWithData:[recvBuf subdataWithRange:NSMakeRange(0, r.location)] encoding:NSASCIIStringEncoding];
                 NSData *body = [recvBuf subdataWithRange:NSMakeRange(NSMaxRange(r), recvBuf.length - NSMaxRange(r))];
-                if (![hdrStr containsString:@" 200 "]) {
+                NSString *statusLine = [hdrStr componentsSeparatedByString:@"\r\n"].firstObject ?: @"";
+                if (![statusLine hasPrefix:@"HTTP/"] || ![statusLine containsString:@" 200"]) {
                     finishOnce(nil, [NSError errorWithDomain:@"TWImmortal" code:-5 userInfo:nil]);
                     return;
                 }
@@ -569,6 +591,7 @@ static NSError *ti_manifestError(NSData *data, NSURLResponse *response, NSError 
         config.timeoutIntervalForRequest = 6.0;
         config.timeoutIntervalForResource = 10.0;
         
+        TIProxyAuthDelegate *authDelegate = nil;
         if (info) {
             config.connectionProxyDictionary = @{
                 @"HTTPEnable" : @YES,
@@ -578,9 +601,23 @@ static NSError *ti_manifestError(NSData *data, NSURLResponse *response, NSError 
                 @"HTTPSProxy" : info[@"host"],
                 @"HTTPSPort" : info[@"port"]
             };
+            NSString *user = info[@"user"];
+            NSString *pass = info[@"pass"];
+            if (user.length > 0) {
+                authDelegate = [[TIProxyAuthDelegate alloc] init];
+                authDelegate.username = user;
+                authDelegate.password = pass ?: @"";
+                NSString *creds = [NSString stringWithFormat:@"%@:%@", user, pass ?: @""];
+                NSString *b64 = [[creds dataUsingEncoding:NSUTF8StringEncoding] base64EncodedStringWithOptions:0];
+                if (b64.length > 0) {
+                    config.HTTPAdditionalHeaders = @{
+                        @"Proxy-Authorization": [@"Basic " stringByAppendingString:b64]
+                    };
+                }
+            }
         }
         
-        NSURLSession *session = [NSURLSession sessionWithConfiguration:config];
+        NSURLSession *session = [NSURLSession sessionWithConfiguration:config delegate:authDelegate delegateQueue:nil];
         [[session dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
             [session finishTasksAndInvalidate];
             if (!ti_manifestError(data, response, error)) {
@@ -856,6 +893,7 @@ static BOOL ti_isClipsSection(UIViewController *vc, NSInteger section) {
 }
 
 static char ti_clutterSectionsKey;
+static char ti_hiddenByClutterKey;
 
 static NSMutableIndexSet *ti_clutterSectionsForVC(id vc) {
     NSMutableIndexSet *set = objc_getAssociatedObject(vc, &ti_clutterSectionsKey);
@@ -902,6 +940,11 @@ static void ti_collectLabelsText(UIView *v, NSMutableString *out) {
 
 - (UICollectionReusableView *)collectionView:(UICollectionView *)collectionView viewForSupplementaryElementOfKind:(NSString *)kind atIndexPath:(NSIndexPath *)indexPath {
     UICollectionReusableView *view = %orig;
+    if (view && [objc_getAssociatedObject(view, &ti_hiddenByClutterKey) boolValue]) {
+        view.hidden = NO;
+        view.alpha = 1.0;
+        objc_setAssociatedObject(view, &ti_hiddenByClutterKey, nil, OBJC_ASSOCIATION_ASSIGN);
+    }
     if ([TWImmortalSettings boolForKey:kTIHideFollowingClutter defaultValue:NO] && view) {
         NSMutableString *txt = [NSMutableString string];
         ti_collectLabelsText(view, txt);
@@ -914,6 +957,7 @@ static void ti_collectLabelsText(UIView *v, NSMutableString *out) {
             [set addIndex:indexPath.section];
             view.hidden = YES;
             view.alpha = 0.0;
+            objc_setAssociatedObject(view, &ti_hiddenByClutterKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             if (newlyAdded) {
                 dispatch_async(dispatch_get_main_queue(), ^{
                     [collectionView.collectionViewLayout invalidateLayout];
@@ -976,6 +1020,11 @@ static void ti_collectLabelsText(UIView *v, NSMutableString *out) {
 
 - (UICollectionViewCell *)collectionView:(UICollectionView *)collectionView cellForItemAtIndexPath:(NSIndexPath *)indexPath {
     UICollectionViewCell *cell = %orig(collectionView, indexPath);
+    if (cell && [objc_getAssociatedObject(cell, &ti_hiddenByClutterKey) boolValue]) {
+        cell.hidden = NO;
+        cell.alpha = 1.0;
+        objc_setAssociatedObject(cell, &ti_hiddenByClutterKey, nil, OBJC_ASSOCIATION_ASSIGN);
+    }
     BOOL hideStories = [TWImmortalSettings boolForKey:kTIHideStories defaultValue:NO];
     BOOL hideClips = [TWImmortalSettings boolForKey:kTIHideClips defaultValue:NO];
     BOOL hideClutter = [TWImmortalSettings boolForKey:kTIHideFollowingClutter defaultValue:NO];
@@ -983,6 +1032,7 @@ static void ti_collectLabelsText(UIView *v, NSMutableString *out) {
     if (hideClutter && [ti_clutterSectionsForVC(self) containsIndex:indexPath.section]) {
         cell.hidden = YES;
         cell.alpha = 0.0;
+        objc_setAssociatedObject(cell, &ti_hiddenByClutterKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         return cell;
     }
     
@@ -992,11 +1042,13 @@ static void ti_collectLabelsText(UIView *v, NSMutableString *out) {
             if (hideStories && ([desc containsString:@"Story"] || [desc containsString:@"Stories"])) {
                 cell.hidden = YES;
                 sub.hidden = YES;
+                objc_setAssociatedObject(cell, &ti_hiddenByClutterKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
                 break;
             }
             if (hideClips && ([desc containsString:@"Clip"] || [desc containsString:@"FeaturedClips"])) {
                 cell.hidden = YES;
                 sub.hidden = YES;
+                objc_setAssociatedObject(cell, &ti_hiddenByClutterKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
                 break;
             }
         }
@@ -2666,7 +2718,7 @@ static void ti_tryAutoTapChannelPointsButton(UIView *btnView) {
 %hook _TtC6Twitch30PictureInPictureViewController
 
 - (void)startPictureInPicture {
-    if (![TWImmortalSettings boolForKey:kTIEnablePiP defaultValue:NO]) {
+    if (![TWImmortalSettings boolForKey:kTIEnablePiP defaultValue:YES]) {
         ti_log(@"[TWImmortal] Suppressed Twitch internal startPictureInPicture (PiP disabled)");
         return;
     }
@@ -2710,13 +2762,17 @@ static void ti_tryAutoTapChannelPointsButton(UIView *btnView) {
 // ─── Sleep Timer & Player Tracking ──────────────────────────────────────────
 
 static NSHashTable *ti_activePlayers = nil;
+static os_unfair_lock ti_playersLock = OS_UNFAIR_LOCK_INIT;
 static dispatch_source_t ti_sleepTimer = nil;
 static NSTimeInterval ti_sleepEndTime = 0;
 static BOOL ti_sleepScreenOffDone = NO;
 
 static void ti_triggerSleepShutdown(NSString *reason) {
     ti_log(@"[SleepTimer] Triggering shutdown (%@)", reason ?: @"unknown");
-    for (id p in [ti_activePlayers allObjects]) {
+    os_unfair_lock_lock(&ti_playersLock);
+    NSArray *players = [ti_activePlayers allObjects];
+    os_unfair_lock_unlock(&ti_playersLock);
+    for (id p in players) {
         if ([p isKindOfClass:[AVPlayer class]]) {
             AVPlayer *player = (AVPlayer *)p;
             [player pause];
@@ -2756,12 +2812,14 @@ void TI_handleStreamEndedForSleepTimer(NSString *reason) {
 
 void TI_registerActivePlayer(id player) {
     if (!player) return;
+    os_unfair_lock_lock(&ti_playersLock);
     if (!ti_activePlayers) {
         ti_activePlayers = [NSHashTable weakObjectsHashTable];
     }
     if (![ti_activePlayers containsObject:player]) {
         [ti_activePlayers addObject:player];
     }
+    os_unfair_lock_unlock(&ti_playersLock);
 }
 
 NSInteger TI_sleepTimerRemainingSeconds(void) {

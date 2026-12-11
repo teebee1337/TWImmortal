@@ -18,7 +18,7 @@ All-in-one adblock, auto drops and channel points, chat and player declutter, sl
 
 ## Installation
 
-Install `packages/com.turkbro.twimmortal_1.4.4_iphoneos-arm64.deb` via Sileo, Zebra, or `dpkg -i` over SSH, then respring (`sbreload`) so SpringBoard loads `TWImmortalSB.dylib` for sleep-timer screen locking.
+Download the latest `.deb` from GitHub Releases (or build from source below), install via Sileo, Zebra or `dpkg -i` over SSH, then respring (`sbreload`) so SpringBoard loads `TWImmortalSB.dylib` for sleep-timer screen locking.
 
 ## Building
 

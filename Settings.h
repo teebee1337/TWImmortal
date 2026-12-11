@@ -1,5 +1,7 @@
 #import <UIKit/UIKit.h>
 
+#define TI_VERSION                  @"1.4.5"
+
 // TWImmortal Preference Keys
 #define kTIAdBlockEnabled           @"kTIAdBlockEnabled"           // Master AdBlock toggle
 #define kTIProxyAdBlock             @"kTIProxyAdBlock"             // Live stream HLS ad-block proxy
@@ -40,7 +42,7 @@
 // Diagnostics & Proxy Configuration
 #define kTIDebugLogging             @"kTIDebugLogging"             // Enable capped file debug logging (default: NO)
 #define kTILastCustomSleepMins      @"kTILastCustomSleepMins"      // Last custom sleep timer minutes
-#define kTIUseControlD              @"kTIUseControlD"              // Prioritize Control D DoH before HTTP proxy (default: YES)
+#define kTIUseControlD              @"kTIUseControlD"              // Prioritize Control D DoH before HTTP proxy (default: NO)
 #define kTIControlDURL              @"kTIControlDURL"              // Control D DoH endpoint URL
 #define kTICustomProxyAddress       @"kTICustomProxyAddress"       // Custom proxy address
 #define kTIUseCustomProxy           @"kTIUseCustomProxy"           // Toggle for custom proxy

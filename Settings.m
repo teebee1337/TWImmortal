@@ -177,7 +177,7 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
         case 3: return @"Automatically claims Twitch drop campaign rewards and community channel bonus points. Enables background audio playback.";
         case 4: return @"Eliminates short-form video feeds (reels, shorts, clips), stories tray, promos, and optional Recommended/Offline Following sections.";
         case 5: return @"Uses Sofia HTTP proxy by default (or your custom HTTP proxy), with optional Control D DoH.";
-        case 6: return @"TWImmortal v1.4.4 for iOS 15 - 16 (Rootless).";
+        case 6: return [NSString stringWithFormat:@"TWImmortal v%@ for iOS 15 - 16 (Rootless).", TI_VERSION];
         default: return nil;
     }
 }
@@ -442,7 +442,7 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
             cell.detailTextLabel.text = @"Restore all TWImmortal toggles to defaults";
         } else if (indexPath.row == 2) {
             cell.textLabel.text = @"Version";
-            cell.detailTextLabel.text = @"1.4.4 (Release)";
+            cell.detailTextLabel.text = [NSString stringWithFormat:@"%@ (Release)", TI_VERSION];
         } else if (indexPath.row == 3) {
             cell.textLabel.text = @"Platform";
             cell.detailTextLabel.text = @"iOS 15.0 - 16.x (Rootless)";
@@ -492,17 +492,10 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
     });
 }
 
-- (void)promptCustomSleepTimer {
-    __weak typeof(self) weakSelf = self;
-    TI_promptCustomSleepTimerFromViewController(self, ^{
-        [weakSelf.tableView reloadRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:0 inSection:2]] withRowAnimation:UITableViewRowAnimationAutomatic];
-    });
-}
-
 - (void)promptControlDURL {
     NSString *current = [TWImmortalSettings effectiveControlDURL];
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Control D DoH URL"
-                                                                   message:@"Enter your Control D DNS-over-HTTPS endpoint URL:"
+                                                                   message:@"Enter your Control D DNS-over-HTTPS endpoint URL (leave blank to clear):"
                                                             preferredStyle:UIAlertControllerStyleAlert];
     [alert addTextFieldWithConfigurationHandler:^(UITextField * _Nonnull textField) {
         textField.text = current;
@@ -513,15 +506,16 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
     [alert addAction:[UIAlertAction actionWithTitle:@"Save" style:UIAlertActionStyleDefault handler:^(UIAlertAction * _Nonnull action) {
         NSString *newURL = [alert.textFields.firstObject.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
         [TWImmortalSettings setString:(newURL ?: @"") forKey:kTIControlDURL];
-        [self.tableView reloadRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:3 inSection:5]] withRowAnimation:UITableViewRowAnimationAutomatic];
+        [TWImmortalSettings setBool:(newURL.length > 0) forKey:kTIUseControlD];
+        [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:5] withRowAnimation:UITableViewRowAnimationAutomatic];
     }]];
     [self presentViewController:alert animated:YES completion:nil];
 }
 
 - (void)promptCustomProxy {
-    NSString *current = [TWImmortalSettings stringForKey:kTICustomProxyAddress defaultValue:TI_DEFAULT_PROXY];
+    NSString *current = [TWImmortalSettings stringForKey:kTICustomProxyAddress defaultValue:@""];
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Custom Proxy Address"
-                                                                   message:@"Enter HTTP/HTTPS proxy in host:port or user:pass@host:port format:"
+                                                                   message:@"Enter HTTP/HTTPS proxy in host:port or user:pass@host:port format (leave blank for default):"
                                                             preferredStyle:UIAlertControllerStyleAlert];
     [alert addTextFieldWithConfigurationHandler:^(UITextField * _Nonnull textField) {
         textField.text = current;
@@ -530,11 +524,10 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
     }];
     [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
     [alert addAction:[UIAlertAction actionWithTitle:@"Save" style:UIAlertActionStyleDefault handler:^(UIAlertAction * _Nonnull action) {
-        NSString *newAddr = alert.textFields.firstObject.text;
-        if (newAddr && newAddr.length > 0) {
-            [TWImmortalSettings setString:newAddr forKey:kTICustomProxyAddress];
-            [self.tableView reloadRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:1 inSection:5]] withRowAnimation:UITableViewRowAnimationAutomatic];
-        }
+        NSString *newAddr = [alert.textFields.firstObject.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        [TWImmortalSettings setString:(newAddr ?: @"") forKey:kTICustomProxyAddress];
+        [TWImmortalSettings setBool:(newAddr.length > 0) forKey:kTIUseCustomProxy];
+        [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:5] withRowAnimation:UITableViewRowAnimationAutomatic];
     }]];
     [self presentViewController:alert animated:YES completion:nil];
 }

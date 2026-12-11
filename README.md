@@ -10,13 +10,13 @@ All-in-one adblock, auto drops and channel points, chat and player declutter, sl
 
 ## Screenshots
 
-| Ad-Blocking | Chat & Player Clean-Up | Sleep & Playback | Automation & Rewards |
-| :---: | :---: | :---: | :---: |
-| <img src="screenshots/ad-blocking.jpg" width="200" alt="TWImmortal Ad-Blocking settings"> | <img src="screenshots/chat-player.jpg" width="200" alt="TWImmortal Chat and Player Clean-Up settings"> | <img src="screenshots/sleep-playback.jpg" width="200" alt="TWImmortal Sleep and Playback settings"> | <img src="screenshots/automation-rewards.jpg" width="200" alt="TWImmortal Automation and Rewards settings"> |
-
-| Feed & Stories Clean-Up | Ad-Block Proxy | About & Diagnostics |
+| Chat & Player Clean-Up | Sleep & Playback | Automation & Rewards |
 | :---: | :---: | :---: |
-| <img src="screenshots/feed-stories.jpg" width="200" alt="TWImmortal Feed and Stories Clean-Up settings"> | <img src="screenshots/ad-block-proxy.jpg" width="200" alt="TWImmortal Ad-Block Proxy settings"> | <img src="screenshots/about-diagnostics.jpg" width="200" alt="TWImmortal About and Diagnostics settings"> |
+| <img src="screenshots/chat-player.jpg" width="220" alt="TWImmortal Chat and Player Clean-Up settings"> | <img src="screenshots/sleep-playback.jpg" width="220" alt="TWImmortal Sleep and Playback settings"> | <img src="screenshots/automation-rewards.jpg" width="220" alt="TWImmortal Automation and Rewards settings"> |
+
+| Feed & Stories Clean-Up | Ad-Blocking | Ad-Block Proxy |
+| :---: | :---: | :---: |
+| <img src="screenshots/feed-stories.jpg" width="220" alt="TWImmortal Feed and Stories Clean-Up settings"> | <img src="screenshots/ad-blocking.jpg" width="220" alt="TWImmortal Ad-Blocking settings"> | <img src="screenshots/ad-block-proxy.jpg" width="220" alt="TWImmortal Ad-Block Proxy settings"> |
 
 ## Features
 

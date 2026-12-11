@@ -170,10 +170,10 @@ static void ti_claimDrop(NSString *dropInstanceID, NSString *dropName) {
                     });
                     return;
                 }
-                NSString *status = [claimObj[@"status"] isKindOfClass:NSString.class] ? claimObj[@"status"] : @"OK";
-                TI_DROPS_LOG("Claim response for %{public}@: %{public}@", dropInstanceID, status);
-                TI_fileLog([NSString stringWithFormat:@"Claim response for %@: %@", dropInstanceID, status]);
-                if (![status isEqualToString:@"DROP_ALREADY_CLAIMED"]) {
+                NSString *status = [claimObj[@"status"] isKindOfClass:NSString.class] ? claimObj[@"status"] : @"";
+                TI_DROPS_LOG("Claim response for %{public}@: %{public}@", dropInstanceID, status.length ? status : @"(empty)");
+                TI_fileLog([NSString stringWithFormat:@"Claim response for %@: %@", dropInstanceID, status.length ? status : @"(empty)"]);
+                if ([status isEqualToString:@"ELIGIBLE_FOR_ALL"] || [status isEqualToString:@"ELIGIBLE_FOR_SOME"]) {
                     NSString *toastName = (dropName.length && ![dropName hasPrefix:@"PubSub"]) ? dropName : @"Reward";
                     TI_showToast([NSString stringWithFormat:@"Drop claimed: %@", toastName]);
                 }
@@ -214,6 +214,8 @@ void TI_checkDropsInResponse(NSData *data, NSURLRequest *request) {
         if ([campaigns isKindOfClass:NSArray.class]) {
             for (id camp in campaigns) {
                 if (![camp isKindOfClass:NSDictionary.class]) continue;
+                id campStatus = camp[@"status"];
+                if ([campStatus isKindOfClass:NSString.class] && ![campStatus isEqualToString:@"ACTIVE"]) continue;
                 id drops = camp[@"timeBasedDrops"];
                 if (![drops isKindOfClass:NSArray.class]) continue;
                 for (id d in drops) {
@@ -221,10 +223,12 @@ void TI_checkDropsInResponse(NSData *data, NSURLRequest *request) {
                     id selfObj = d[@"self"];
                     if (![selfObj isKindOfClass:NSDictionary.class]) continue;
                     BOOL isClaimed = [selfObj[@"isClaimed"] boolValue];
+                    id precond = selfObj[@"hasPreconditionsMet"];
+                    if (precond && precond != [NSNull null] && ![precond boolValue]) continue;
                     NSString *dropInstID = selfObj[@"dropInstanceID"];
                     id curMin = selfObj[@"currentMinutesWatched"];
                     id reqMin = d[@"requiredMinutesWatched"];
-                    BOOL progressMet = (curMin == nil || reqMin == nil || [curMin intValue] >= [reqMin intValue]);
+                    BOOL progressMet = (curMin != nil && curMin != [NSNull null] && reqMin != nil && reqMin != [NSNull null] && [reqMin intValue] > 0 && [curMin intValue] >= [reqMin intValue]);
                     
                     if (!isClaimed && [dropInstID isKindOfClass:NSString.class] && dropInstID.length && progressMet) {
                         NSString *name = d[@"name"] ?: camp[@"name"];

@@ -1,8 +1,8 @@
 Package: com.turkbro.twimmortal
 Name: TWImmortal
-Version: 1.4.13
+Version: 1.4.14
 Architecture: iphoneos-arm64
-Description: All-in-one adblock, auto drops & points, chat & player declutter, slider sleep timer, PiP control, and QoL suite for Twitch on rootless Dopamine (iOS 15-16)
+Description: All-in-one adblock, auto drops & points, chat & player declutter, slider sleep timer, PiP control, and QoL suite for Twitch on rootless iOS 15+ (Dopamine, palera1n, NathanLR)
 Maintainer: turkbro
 Author: turkbro
 Section: Tweaks

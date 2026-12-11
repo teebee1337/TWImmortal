@@ -221,11 +221,11 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
     switch (section) {
-        case 0: return @"Ad-Blocking";
-        case 1: return @"Chat & Player Clean-up";
-        case 2: return @"Sleep & Playback";
-        case 3: return @"Automation & Rewards";
-        case 4: return @"Feed & Stories Clean-up";
+        case 0: return @"Chat & Player Clean-up";
+        case 1: return @"Sleep & Playback";
+        case 2: return @"Automation & Rewards";
+        case 3: return @"Feed & Stories Clean-up";
+        case 4: return @"Ad-Blocking";
         case 5: return @"Ad-Block Proxy";
         case 6: return @"About & Diagnostics";
         default: return nil;
@@ -234,24 +234,24 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
     switch (section) {
-        case 0: return @"Blocks feed/headliner ads, client VAST overlays, update popups and Turbo upsells. Configure Control D DoH or an HTTP proxy below to block live stream video ads.";
-        case 1: return @"Removes chat clutter, header extension buttons, subscribe/bits buttons, clip icon, rules/mature gates, and keeps mod-deleted messages.";
-        case 2: return @"Sleep timer pauses playback automatically. Disables raids and offline autoplay, and optionally forces Audio-Only streams.";
-        case 3: return @"Automatically claims Twitch drop campaign rewards and community channel bonus points. Enables background audio playback.";
-        case 4: return @"Eliminates short-form video feeds (reels, shorts, clips), stories tray, promos, and optional Recommended/Offline Following sections.";
+        case 0: return @"Removes chat clutter, header extension buttons, subscribe/bits buttons, clip icon, rules/mature gates, and keeps mod-deleted messages.";
+        case 1: return @"Sleep timer pauses playback automatically. Disables raids and offline autoplay, and optionally forces Audio-Only streams.";
+        case 2: return @"Automatically claims Twitch drop campaign rewards and community channel bonus points. Enables background audio playback.";
+        case 3: return @"Eliminates short-form video feeds (reels, shorts, clips), stories tray, promos, and optional Recommended/Offline Following sections.";
+        case 4: return @"Blocks feed/headliner ads, client VAST overlays, update popups and Turbo upsells. Configure Control D DoH or an HTTP proxy below to block live stream video ads.";
         case 5: return @"Manifest-only routing (never touches login, chat or video chunks). Set your own HTTP/HTTPS proxy or Control D DoH endpoint routed through an ad-free Twitch region such as Bulgaria.";
-        case 6: return [NSString stringWithFormat:@"TWImmortal v%@ for iOS 15 - 16 (Rootless).", TI_VERSION];
+        case 6: return [NSString stringWithFormat:@"TWImmortal v%@ for iOS 15+ (Rootless).", TI_VERSION];
         default: return nil;
     }
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
     switch (section) {
-        case 0: return 5;
-        case 1: return 10;
-        case 2: return 7;
+        case 0: return 10;
+        case 1: return 7;
+        case 2: return 4;
         case 3: return 4;
-        case 4: return 4;
+        case 4: return 5;
         case 5: return 5;
         case 6: return 7;
         default: return 0;
@@ -301,34 +301,6 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
     cell.selectionStyle = UITableViewCellSelectionStyleNone;
 
     if (indexPath.section == 0) {
-        switch (indexPath.row) {
-            case 0:
-                cell.textLabel.text = @"Master Ad-Block";
-                cell.detailTextLabel.text = @"Enable complete ad-blocking engine";
-                cell.accessoryView = [self createSwitchWithKey:kTIAdBlockEnabled defaultValue:YES];
-                break;
-            case 1:
-                cell.textLabel.text = @"Feed & Headliner Ads";
-                cell.detailTextLabel.text = @"Hide promoted streams and feed banners";
-                cell.accessoryView = [self createSwitchWithKey:kTIFeedAds defaultValue:YES];
-                break;
-            case 2:
-                cell.textLabel.text = @"Client VAST Ads";
-                cell.detailTextLabel.text = @"Block client-side ad player overlay";
-                cell.accessoryView = [self createSwitchWithKey:kTIClientAds defaultValue:YES];
-                break;
-            case 3:
-                cell.textLabel.text = @"Block Update Popups";
-                cell.detailTextLabel.text = @"Suppress Twitch app update and deprecation prompts";
-                cell.accessoryView = [self createSwitchWithKey:kTIBlockUpdateNag defaultValue:YES];
-                break;
-            case 4:
-                cell.textLabel.text = @"Hide Turbo Upsells & Icon";
-                cell.detailTextLabel.text = @"Hide top-bar Turbo icon, Account Menu row and upsell banners";
-                cell.accessoryView = [self createSwitchWithKey:kTIHideTurbo defaultValue:NO];
-                break;
-        }
-    } else if (indexPath.section == 1) {
         switch (indexPath.row) {
             case 0:
                 cell.textLabel.text = @"Hide Hype Train & Leaderboards";
@@ -381,7 +353,7 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
                 cell.accessoryView = [self createSwitchWithKey:kTIConfirmFollow defaultValue:NO];
                 break;
         }
-    } else if (indexPath.section == 2) {
+    } else if (indexPath.section == 1) {
         switch (indexPath.row) {
             case 0: {
                 cell.selectionStyle = UITableViewCellSelectionStyleDefault;
@@ -427,7 +399,7 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
                 cell.accessoryView = [self createSwitchWithKey:kTIEnablePiP defaultValue:YES];
                 break;
         }
-    } else if (indexPath.section == 3) {
+    } else if (indexPath.section == 2) {
         switch (indexPath.row) {
             case 0:
                 cell.textLabel.text = @"Auto-Claim Drops";
@@ -450,7 +422,7 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
                 cell.accessoryView = [self createSwitchWithKey:kTIDisableWatchLimit defaultValue:YES];
                 break;
         }
-    } else if (indexPath.section == 4) {
+    } else if (indexPath.section == 3) {
         switch (indexPath.row) {
             case 0:
                 cell.textLabel.text = @"Hide Stories & Rings";
@@ -471,6 +443,34 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
                 cell.textLabel.text = @"Hide Recommended & Offline";
                 cell.detailTextLabel.text = @"Show only live followed channels on Following tab";
                 cell.accessoryView = [self createSwitchWithKey:kTIHideFollowingClutter defaultValue:NO];
+                break;
+        }
+    } else if (indexPath.section == 4) {
+        switch (indexPath.row) {
+            case 0:
+                cell.textLabel.text = @"Master Ad-Block";
+                cell.detailTextLabel.text = @"Enable complete ad-blocking engine";
+                cell.accessoryView = [self createSwitchWithKey:kTIAdBlockEnabled defaultValue:YES];
+                break;
+            case 1:
+                cell.textLabel.text = @"Feed & Headliner Ads";
+                cell.detailTextLabel.text = @"Hide promoted streams and feed banners";
+                cell.accessoryView = [self createSwitchWithKey:kTIFeedAds defaultValue:YES];
+                break;
+            case 2:
+                cell.textLabel.text = @"Client VAST Ads";
+                cell.detailTextLabel.text = @"Block client-side ad player overlay";
+                cell.accessoryView = [self createSwitchWithKey:kTIClientAds defaultValue:YES];
+                break;
+            case 3:
+                cell.textLabel.text = @"Block Update Popups";
+                cell.detailTextLabel.text = @"Suppress Twitch app update and deprecation prompts";
+                cell.accessoryView = [self createSwitchWithKey:kTIBlockUpdateNag defaultValue:YES];
+                break;
+            case 4:
+                cell.textLabel.text = @"Hide Turbo Upsells & Icon";
+                cell.detailTextLabel.text = @"Hide top-bar Turbo icon, Account Menu row and upsell banners";
+                cell.accessoryView = [self createSwitchWithKey:kTIHideTurbo defaultValue:NO];
                 break;
         }
     } else if (indexPath.section == 5) {
@@ -530,7 +530,7 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
             cell.detailTextLabel.text = [NSString stringWithFormat:@"%@ (Release)", TI_VERSION];
         } else if (indexPath.row == 6) {
             cell.textLabel.text = @"Platform";
-            cell.detailTextLabel.text = @"iOS 15.0 - 16.x (Rootless)";
+            cell.detailTextLabel.text = @"iOS 15.0+ (Rootless)";
         }
     }
 
@@ -539,7 +539,7 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
-    if (indexPath.section == 2 && indexPath.row == 0) {
+    if (indexPath.section == 1 && indexPath.row == 0) {
         [self promptSleepTimer];
     } else if (indexPath.section == 5 && indexPath.row == 1) {
         [self promptControlDURL];
@@ -583,7 +583,7 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
 - (void)promptSleepTimer {
     __weak typeof(self) weakSelf = self;
     TI_presentSleepTimerSheetFromViewController(self, ^{
-        [weakSelf.tableView reloadRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:0 inSection:2]] withRowAnimation:UITableViewRowAnimationAutomatic];
+        [weakSelf.tableView reloadRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:0 inSection:1]] withRowAnimation:UITableViewRowAnimationAutomatic];
     });
 }
 

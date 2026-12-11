@@ -1,6 +1,6 @@
 # TWImmortal
 
-All-in-one adblock, auto drops/channel points, chat and player declutter, slider sleep timer, PiP control and QoL tweak for Twitch on rootless iOS 15 to 16 (`arm64` / `arm64e`, ElleKit).
+All-in-one adblock, auto drops/channel points, chat and player declutter, slider sleep timer, PiP control and QoL tweak for Twitch on rootless iOS 15+ (`arm64` / `arm64e`, ElleKit).
 
 <p align="center">
   <a href="https://buymeacoffee.com/turkbro">
@@ -34,9 +34,9 @@ All-in-one adblock, auto drops/channel points, chat and player declutter, slider
 
 ## Requirements
 
-- Rootless jailbreak (Dopamine) on iOS 15.0 to 16.x (`arm64` / `arm64e`)
+- Rootless jailbreak on iOS 15.0+ (`arm64` / `arm64e`), such as Dopamine (iOS 15.0 to 16.6.1 / 17.x on supported devices), palera1n rootless or NathanLR (iOS 17.0)
 - ElleKit
-- Twitch iOS app (`19.4`+, tested on `19.4`)
+- Twitch iOS app (tested on iOS 15.1.1 with Twitch `19.4`)
 
 ## Installation
 

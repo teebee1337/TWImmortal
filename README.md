@@ -2,6 +2,8 @@
 
 All-in-one adblock, auto drops and channel points, chat and player declutter, slider sleep timer, PiP control, and QoL tweak for Twitch on rootless iOS 15 to 16 (`arm64` / `arm64e`, ElleKit).
 
+[![Buy Me A Coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://buymeacoffee.com/turkbro)
+
 ## Screenshots
 
 | Ad-Blocking | Chat & Player Clean-Up | Sleep & Playback | Automation & Feed |
@@ -39,9 +41,3 @@ Requires [Theos](https://theos.dev/) configured for rootless (`THEOS_PACKAGE_SCH
 ```bash
 make clean package FINALPACKAGE=1
 ```
-
-## Support
-
-If you find TWImmortal useful and want to support ongoing updates:
-
-[![Buy Me A Coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://buymeacoffee.com/turkbro)

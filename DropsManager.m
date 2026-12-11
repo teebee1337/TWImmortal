@@ -7,26 +7,7 @@
 #define TI_DROPS_LOG(fmt, ...) os_log(OS_LOG_DEFAULT, "[TWImmortal-Drops] " fmt, ##__VA_ARGS__)
 
 void TI_fileLog(NSString *msg) {
-    if (!msg.length) return;
-    NSLog(@"[TWImmortal-Drops] %@", msg);
-    if (![TWImmortalSettings boolForKey:kTIDebugLogging defaultValue:NO]) return;
-    @try {
-        NSString *docDir = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
-        if (docDir) {
-            NSString *path = [docDir stringByAppendingPathComponent:@"twimmortal.log"];
-            NSString *entry = [NSString stringWithFormat:@"%@ [Drops] %@\n", [NSDate date], msg];
-            NSDictionary *attrs = [[NSFileManager defaultManager] attributesOfItemAtPath:path error:nil];
-            unsigned long long fileSize = [attrs fileSize];
-            if (!attrs || fileSize > (200 * 1024)) {
-                [[NSFileManager defaultManager] createFileAtPath:path contents:[entry dataUsingEncoding:NSUTF8StringEncoding] attributes:nil];
-            } else {
-                NSFileHandle *fh = [NSFileHandle fileHandleForWritingAtPath:path];
-                [fh seekToEndOfFile];
-                [fh writeData:[entry dataUsingEncoding:NSUTF8StringEncoding]];
-                [fh closeFile];
-            }
-        }
-    } @catch (id ex) {}
+    TI_writeDebugLog(@"TWImmortal-Drops", msg);
 }
 
 static NSDictionary *ti_stashedGQLHeaders = nil;
@@ -161,7 +142,7 @@ static void ti_claimDrop(NSString *dropInstanceID, NSString *dropName) {
         ti_applyGQLHeaders(req, headers);
         
         TI_DROPS_LOG("Sending claim for drop %{public}@ (%{public}@)", dropInstanceID, dropName ?: @"unknown");
-        NSLog(@"[TWImmortal-Drops] Sending claim for drop %@ (%@)", dropInstanceID, dropName ?: @"unknown");
+        TI_fileLog([NSString stringWithFormat:@"Sending claim for drop %@ (%@)", dropInstanceID, dropName ?: @"unknown"]);
         
         [[ti_dropsSession() dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
             if (error) {
@@ -182,7 +163,9 @@ static void ti_claimDrop(NSString *dropInstanceID, NSString *dropName) {
                 }
                 id status = [resObj isKindOfClass:NSDictionary.class] ? resObj[@"data"][@"claimDropRewards"][@"status"] : nil;
                 TI_DROPS_LOG("Claim response for %{public}@: %{public}@", dropInstanceID, status ?: @"OK");
-                NSLog(@"[TWImmortal-Drops] Claim response for %@: %@", dropInstanceID, status ?: @"OK");
+                TI_fileLog([NSString stringWithFormat:@"Claim response for %@: %@", dropInstanceID, status ?: @"OK"]);
+                NSString *toastName = (dropName.length && ![dropName hasPrefix:@"PubSub"]) ? dropName : @"Reward";
+                TI_showToast([NSString stringWithFormat:@"Drop claimed: %@", toastName]);
             }
         }] resume];
     });
@@ -323,7 +306,7 @@ static void ti_sendPointClaim(NSString *claimID, NSString *channelID) {
     NSDictionary *headers = ti_getGQLHeaders();
     if (!headers) {
         TI_DROPS_LOG("Cannot claim points claimID=%{public}@: no GQL headers stashed", claimID);
-        NSLog(@"[TWImmortal-Drops] Cannot claim points claimID=%@: no GQL headers stashed", claimID);
+        TI_fileLog([NSString stringWithFormat:@"Cannot claim points claimID=%@: no GQL headers stashed", claimID]);
         dispatch_async(ti_dropsQueue(), ^{
             if ([ti_lastClaimedPointID isEqualToString:claimID]) ti_lastClaimedPointID = nil;
         });
@@ -374,6 +357,7 @@ static void ti_sendPointClaim(NSString *claimID, NSString *channelID) {
             } else {
                 TI_DROPS_LOG("Channel points claim success (HTTP %ld): %{public}@", (long)statusCode, respStr ?: @"OK");
                 TI_fileLog([NSString stringWithFormat:@"Channel points claim success (HTTP %ld): %@", (long)statusCode, respStr ?: @"OK"]);
+                TI_showToast(@"Channel Points bonus claimed");
             }
         }
     }] resume];

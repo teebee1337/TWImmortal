@@ -16,31 +16,12 @@
 #define TI_LOG(fmt, ...) os_log(OS_LOG_DEFAULT, "[TWImmortal] " fmt, ##__VA_ARGS__)
 
 static void ti_log(NSString *format, ...) {
+    if (![TWImmortalSettings boolForKey:kTIDebugLogging defaultValue:NO]) return;
     va_list args;
     va_start(args, format);
     NSString *msg = [[NSString alloc] initWithFormat:format arguments:args];
     va_end(args);
-    
-    NSLog(@"[TWImmortal] %@", msg);
-    if (![TWImmortalSettings boolForKey:kTIDebugLogging defaultValue:NO]) return;
-    
-    @try {
-        NSString *docDir = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
-        if (docDir) {
-            NSString *path = [docDir stringByAppendingPathComponent:@"twimmortal.log"];
-            NSString *entry = [NSString stringWithFormat:@"%@ %@\n", [NSDate date], msg];
-            NSDictionary *attrs = [[NSFileManager defaultManager] attributesOfItemAtPath:path error:nil];
-            unsigned long long fileSize = [attrs fileSize];
-            if (!attrs || fileSize > (200 * 1024)) {
-                [[NSFileManager defaultManager] createFileAtPath:path contents:[entry dataUsingEncoding:NSUTF8StringEncoding] attributes:nil];
-            } else {
-                NSFileHandle *fh = [NSFileHandle fileHandleForWritingAtPath:path];
-                [fh seekToEndOfFile];
-                [fh writeData:[entry dataUsingEncoding:NSUTF8StringEncoding]];
-                [fh closeFile];
-            }
-        }
-    } @catch (id ex) {}
+    TI_writeDebugLog(@"TWImmortal", msg);
 }
 
 @interface AppUpdatePromptViewController : UIViewController
@@ -207,14 +188,22 @@ static NSDictionary *TIParseProxyAddress(NSString *address) {
         normalized = [@"http://" stringByAppendingString:normalized];
     }
     NSURL *url = [NSURL URLWithString:normalized];
-    if (!url.host) return nil;
+    if (!url.host.length) return nil;
     NSNumber *port = url.port ?: @8888;
+    NSInteger portNum = port.integerValue;
+    if (portNum < 1 || portNum > 65535) return nil;
     return @{
         @"host" : url.host,
         @"port" : port,
         @"user" : url.user ?: @"",
         @"pass" : url.password ?: @""
     };
+}
+
+BOOL TI_isValidProxyAddress(NSString *address) {
+    NSString *trimmed = [(address ?: @"") stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (!trimmed.length) return NO;
+    return TIParseProxyAddress(trimmed) != nil;
 }
 
 @interface TIProxyAuthDelegate : NSObject <NSURLSessionTaskDelegate>
@@ -348,7 +337,7 @@ static NSString *ti_parseDNSResponseA(NSData *resp, uint32_t *outTTL) {
     return nil;
 }
 
-static void ti_resolveHostViaControlD(NSString *host, NSString *dohURL, void (^completion)(NSString *ipv4)) {
+static void ti_resolveHostViaControlDEx(NSString *host, NSString *dohURL, BOOL bypassCache, void (^completion)(NSString *ipv4)) {
     if (!host.length || !dohURL.length) {
         completion(nil);
         return;
@@ -356,10 +345,12 @@ static void ti_resolveHostViaControlD(NSString *host, NSString *dohURL, void (^c
     NSString *cacheKey = [NSString stringWithFormat:@"%@|%@", dohURL, host];
     dispatch_async(ti_dohQueue(), ^{
         if (!ti_dohCache) ti_dohCache = [NSMutableDictionary dictionary];
-        NSDictionary *cached = ti_dohCache[cacheKey];
-        if (cached && [cached[@"exp"] doubleValue] > [NSDate timeIntervalSinceReferenceDate]) {
-            completion(cached[@"ip"]);
-            return;
+        if (!bypassCache) {
+            NSDictionary *cached = ti_dohCache[cacheKey];
+            if (cached && [cached[@"exp"] doubleValue] > [NSDate timeIntervalSinceReferenceDate]) {
+                completion(cached[@"ip"]);
+                return;
+            }
         }
         NSData *dnsQuery = ti_buildDNSQueryA(host);
         NSURL *url = [NSURL URLWithString:dohURL];
@@ -396,6 +387,88 @@ static void ti_resolveHostViaControlD(NSString *host, NSString *dohURL, void (^c
             completion(ip);
         }] resume];
     });
+}
+
+static void ti_resolveHostViaControlD(NSString *host, NSString *dohURL, void (^completion)(NSString *ipv4)) {
+    ti_resolveHostViaControlDEx(host, dohURL, NO, completion);
+}
+
+void TI_testActiveProxy(void (^completion)(BOOL ok, NSString *summary)) {
+    if (!completion) return;
+    void (^finish)(BOOL, NSString *) = ^(BOOL ok, NSString *summary) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            completion(ok, summary);
+        });
+    };
+
+    CFAbsoluteTime start = CFAbsoluteTimeGetCurrent();
+    if ([TWImmortalSettings boolForKey:kTIUseControlD defaultValue:NO]) {
+        NSString *dohURL = [TWImmortalSettings effectiveControlDURL];
+        if (dohURL.length > 0) {
+            ti_resolveHostViaControlDEx(@"usher.ttvnw.net", dohURL, YES, ^(NSString *ipv4) {
+                long ms = (long)llround((CFAbsoluteTimeGetCurrent() - start) * 1000.0);
+                if (ipv4.length) {
+                    finish(YES, [NSString stringWithFormat:@"Control D DoH resolved usher.ttvnw.net -> %@ (%ld ms)", ipv4, ms]);
+                } else {
+                    finish(NO, [NSString stringWithFormat:@"Control D DoH failed to resolve usher.ttvnw.net (%ld ms). Check your DoH URL.", ms]);
+                }
+            });
+            return;
+        }
+    }
+
+    NSString *proxyAddr = [TWImmortalSettings effectiveProxyAddress];
+    NSDictionary *info = TIParseProxyAddress(proxyAddr);
+    if (!info) {
+        finish(NO, @"No proxy or Control D route is enabled. Enable Sofia Proxy, Custom HTTP Proxy or Control D DoH first.");
+        return;
+    }
+
+    NSString *label = [NSString stringWithFormat:@"%@:%@", info[@"host"], info[@"port"]];
+    NSURLSessionConfiguration *config = [NSURLSessionConfiguration ephemeralSessionConfiguration];
+    config.timeoutIntervalForRequest = 6.0;
+    config.timeoutIntervalForResource = 8.0;
+    config.connectionProxyDictionary = @{
+        @"HTTPEnable" : @YES,
+        @"HTTPProxy" : info[@"host"],
+        @"HTTPPort" : info[@"port"],
+        @"HTTPSEnable" : @YES,
+        @"HTTPSProxy" : info[@"host"],
+        @"HTTPSPort" : info[@"port"]
+    };
+
+    TIProxyAuthDelegate *authDelegate = nil;
+    NSString *user = info[@"user"];
+    NSString *pass = info[@"pass"];
+    if (user.length > 0) {
+        authDelegate = [[TIProxyAuthDelegate alloc] init];
+        authDelegate.username = user;
+        authDelegate.password = pass ?: @"";
+        NSString *creds = [NSString stringWithFormat:@"%@:%@", user, pass ?: @""];
+        NSString *b64 = [[creds dataUsingEncoding:NSUTF8StringEncoding] base64EncodedStringWithOptions:0];
+        if (b64.length > 0) {
+            config.HTTPAdditionalHeaders = @{
+                @"Proxy-Authorization": [@"Basic " stringByAppendingString:b64]
+            };
+        }
+    }
+
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://usher.ttvnw.net/"]];
+    req.HTTPMethod = @"HEAD";
+    req.timeoutInterval = 6.0;
+
+    NSURLSession *session = [NSURLSession sessionWithConfiguration:config delegate:authDelegate delegateQueue:nil];
+    [[session dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+        [session finishTasksAndInvalidate];
+        long ms = (long)llround((CFAbsoluteTimeGetCurrent() - start) * 1000.0);
+        if (!error && [response isKindOfClass:[NSHTTPURLResponse class]]) {
+            NSInteger code = ((NSHTTPURLResponse *)response).statusCode;
+            finish(YES, [NSString stringWithFormat:@"HTTP proxy %@ reached usher.ttvnw.net (HTTP %ld, %ld ms)", label, (long)code, ms]);
+        } else {
+            NSString *reason = error ? error.localizedDescription : @"Invalid response";
+            finish(NO, [NSString stringWithFormat:@"HTTP proxy %@ failed (%ld ms): %@", label, ms, reason]);
+        }
+    }] resume];
 }
 
 static NSData *ti_decodeChunkedHTTPBody(NSData *raw) {
@@ -587,6 +660,19 @@ static NSError *ti_manifestError(NSData *data, NSURLResponse *response, NSError 
     void (^runHTTPProxyAndDirectFallback)(void) = ^{
         NSString *proxyAddr = [TWImmortalSettings effectiveProxyAddress];
         NSDictionary *info = TIParseProxyAddress(proxyAddr);
+        if (!info) {
+            NSURLSession *directSession = [NSURLSession sharedSession];
+            [[directSession dataTaskWithRequest:request completionHandler:^(NSData *fData, NSURLResponse *fRes, NSError *fErr) {
+                fErr = ti_manifestError(fData, fRes, fErr);
+                if (fErr) {
+                    [loadingRequest finishLoadingWithError:fErr];
+                } else {
+                    [dataRequest respondWithData:ti_filterAudioOnlyManifest(fData)];
+                    [loadingRequest finishLoading];
+                }
+            }] resume];
+            return;
+        }
         NSURLSessionConfiguration *config = [NSURLSessionConfiguration ephemeralSessionConfiguration];
         config.timeoutIntervalForRequest = 6.0;
         config.timeoutIntervalForResource = 10.0;
@@ -679,8 +765,11 @@ static TIAssetResourceLoaderDelegate *tiResourceLoaderDelegate = nil;
     BOOL adblockEnabled = [TWImmortalSettings boolForKey:kTIAdBlockEnabled defaultValue:YES];
     BOOL proxyEnabled = [TWImmortalSettings boolForKey:kTIProxyAdBlock defaultValue:YES];
     BOOL audioOnlyEnabled = [TWImmortalSettings boolForKey:kTIAudioOnlyMode defaultValue:NO];
+    BOOL hasControlD = [TWImmortalSettings boolForKey:kTIUseControlD defaultValue:NO] && [TWImmortalSettings effectiveControlDURL].length > 0;
+    BOOL hasHTTPProxy = [TWImmortalSettings effectiveProxyAddress].length > 0;
+    BOOL hasProxyRoute = hasControlD || hasHTTPProxy;
     
-    if (((adblockEnabled && proxyEnabled) || audioOnlyEnabled) && [urlStr containsString:@".m3u8"] && [urlStr containsString:@"usher.ttvnw.net"]) {
+    if (((adblockEnabled && proxyEnabled && hasProxyRoute) || audioOnlyEnabled) && [urlStr containsString:@".m3u8"] && [urlStr containsString:@"usher.ttvnw.net"]) {
         NSURLComponents *comps = [NSURLComponents componentsWithURL:URL resolvingAgainstBaseURL:NO];
         comps.scheme = @"ti-stream";
         URL = comps.URL;

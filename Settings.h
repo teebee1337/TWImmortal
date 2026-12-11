@@ -1,6 +1,8 @@
 #import <UIKit/UIKit.h>
 
-#define TI_VERSION                  @"1.4.5"
+#define TI_VERSION                  @"1.4.7"
+#define TI_GITHUB_URL               @"https://github.com/teebee1337/TWImmortal"
+#define TI_SUPPORT_URL              @"https://buymeacoffee.com/turkbro"
 
 // TWImmortal Preference Keys
 #define kTIAdBlockEnabled           @"kTIAdBlockEnabled"           // Master AdBlock toggle
@@ -46,6 +48,7 @@
 #define kTIControlDURL              @"kTIControlDURL"              // Control D DoH endpoint URL
 #define kTICustomProxyAddress       @"kTICustomProxyAddress"       // Custom proxy address
 #define kTIUseCustomProxy           @"kTIUseCustomProxy"           // Toggle for custom proxy
+#define kTIUseSofiaProxy            @"kTIUseSofiaProxy"            // Optional built-in Sofia HTTP proxy (default: NO)
 
 #define TI_DEFAULT_CONTROLD_URL     @""
 #define TI_DEFAULT_PROXY            @"2.58.33.241:8888"            // Ad-free region proxy (Sofia, BG)
@@ -57,6 +60,11 @@ void TI_handleStreamEndedForSleepTimer(NSString *reason);
 void TI_promptCustomSleepTimerFromViewController(UIViewController *presenter, void (^onUpdated)(void));
 void TI_presentSleepTimerSheetFromViewController(UIViewController *presenter, void (^onUpdated)(void));
 void TI_showToast(NSString *message);
+NSString *TI_debugLogPath(void);
+void TI_writeDebugLog(NSString *tag, NSString *msg);
+BOOL TI_isValidProxyAddress(NSString *address);
+NSString *TI_normalizeControlDURL(NSString *rawURL);
+void TI_testActiveProxy(void (^completion)(BOOL ok, NSString *summary));
 
 UIColor *TI_colorBackground(void);
 UIColor *TI_colorSurface(void);

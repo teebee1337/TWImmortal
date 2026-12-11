@@ -145,8 +145,9 @@ static void ti_claimDrop(NSString *dropInstanceID, NSString *dropName) {
         TI_fileLog([NSString stringWithFormat:@"Sending claim for drop %@ (%@)", dropInstanceID, dropName ?: @"unknown"]);
         
         [[ti_dropsSession() dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
-            if (error) {
-                TI_DROPS_LOG("Claim request failed for %{public}@: %{public}@", dropInstanceID, error.localizedDescription);
+            NSInteger statusCode = [response isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse *)response).statusCode : 0;
+            if (error || statusCode < 200 || statusCode >= 300) {
+                TI_DROPS_LOG("Claim request failed for %{public}@ (HTTP %ld): %{public}@", dropInstanceID, (long)statusCode, error.localizedDescription ?: @"bad status");
                 dispatch_async(ti_dropsQueue(), ^{
                     [ti_claimedDropIDs removeObject:dropInstanceID];
                 });
@@ -154,18 +155,28 @@ static void ti_claimDrop(NSString *dropInstanceID, NSString *dropName) {
             }
             if (data.length) {
                 id resObj = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
-                if ([resObj isKindOfClass:NSDictionary.class] && resObj[@"errors"]) {
-                    TI_DROPS_LOG("Claim GraphQL errors for %{public}@: %{public}@", dropInstanceID, resObj[@"errors"]);
+                if (![resObj isKindOfClass:NSDictionary.class] || resObj[@"errors"]) {
+                    TI_DROPS_LOG("Claim GraphQL errors for %{public}@: %{public}@", dropInstanceID, [resObj isKindOfClass:NSDictionary.class] ? resObj[@"errors"] : @"invalid json");
                     dispatch_async(ti_dropsQueue(), ^{
                         [ti_claimedDropIDs removeObject:dropInstanceID];
                     });
                     return;
                 }
-                id status = [resObj isKindOfClass:NSDictionary.class] ? resObj[@"data"][@"claimDropRewards"][@"status"] : nil;
-                TI_DROPS_LOG("Claim response for %{public}@: %{public}@", dropInstanceID, status ?: @"OK");
-                TI_fileLog([NSString stringWithFormat:@"Claim response for %@: %@", dropInstanceID, status ?: @"OK"]);
-                NSString *toastName = (dropName.length && ![dropName hasPrefix:@"PubSub"]) ? dropName : @"Reward";
-                TI_showToast([NSString stringWithFormat:@"Drop claimed: %@", toastName]);
+                id claimObj = [resObj[@"data"] isKindOfClass:NSDictionary.class] ? resObj[@"data"][@"claimDropRewards"] : nil;
+                if (![claimObj isKindOfClass:NSDictionary.class]) {
+                    TI_DROPS_LOG("Claim response missing claimDropRewards for %{public}@", dropInstanceID);
+                    dispatch_async(ti_dropsQueue(), ^{
+                        [ti_claimedDropIDs removeObject:dropInstanceID];
+                    });
+                    return;
+                }
+                NSString *status = [claimObj[@"status"] isKindOfClass:NSString.class] ? claimObj[@"status"] : @"OK";
+                TI_DROPS_LOG("Claim response for %{public}@: %{public}@", dropInstanceID, status);
+                TI_fileLog([NSString stringWithFormat:@"Claim response for %@: %@", dropInstanceID, status]);
+                if (![status isEqualToString:@"DROP_ALREADY_CLAIMED"]) {
+                    NSString *toastName = (dropName.length && ![dropName hasPrefix:@"PubSub"]) ? dropName : @"Reward";
+                    TI_showToast([NSString stringWithFormat:@"Drop claimed: %@", toastName]);
+                }
             }
         }] resume];
     });
@@ -336,9 +347,9 @@ static void ti_sendPointClaim(NSString *claimID, NSString *channelID) {
 
     [[ti_dropsSession() dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *res, NSError *err) {
         NSInteger statusCode = [res isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse *)res).statusCode : 0;
-        if (err) {
-            TI_DROPS_LOG("Channel points claim failed (HTTP %ld): %{public}@", (long)statusCode, err.localizedDescription);
-            TI_fileLog([NSString stringWithFormat:@"Channel points claim failed (HTTP %ld): %@", (long)statusCode, err.localizedDescription]);
+        if (err || statusCode < 200 || statusCode >= 300) {
+            TI_DROPS_LOG("Channel points claim failed (HTTP %ld): %{public}@", (long)statusCode, err.localizedDescription ?: @"bad status");
+            TI_fileLog([NSString stringWithFormat:@"Channel points claim failed (HTTP %ld): %@", (long)statusCode, err.localizedDescription ?: @"bad status"]);
             dispatch_async(ti_dropsQueue(), ^{
                 if ([ti_lastClaimedPointID isEqualToString:claimID]) ti_lastClaimedPointID = nil;
             });
@@ -347,8 +358,9 @@ static void ti_sendPointClaim(NSString *claimID, NSString *channelID) {
         if (data.length) {
             NSString *respStr = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
             id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
-            id claimErr = [json isKindOfClass:NSDictionary.class] ? json[@"data"][@"claimCommunityPoints"][@"error"] : nil;
-            if ((claimErr && claimErr != [NSNull null]) || ([json isKindOfClass:NSDictionary.class] && json[@"errors"])) {
+            id claimPayload = ([json isKindOfClass:NSDictionary.class] && [json[@"data"] isKindOfClass:NSDictionary.class]) ? json[@"data"][@"claimCommunityPoints"] : nil;
+            id claimErr = [claimPayload isKindOfClass:NSDictionary.class] ? claimPayload[@"error"] : nil;
+            if (![claimPayload isKindOfClass:NSDictionary.class] || (claimErr && claimErr != [NSNull null]) || ([json isKindOfClass:NSDictionary.class] && json[@"errors"])) {
                 TI_DROPS_LOG("Channel points claim error (HTTP %ld): %{public}@", (long)statusCode, respStr ?: @"");
                 TI_fileLog([NSString stringWithFormat:@"Channel points claim error (HTTP %ld): %@", (long)statusCode, respStr ?: @""]);
                 dispatch_async(ti_dropsQueue(), ^{

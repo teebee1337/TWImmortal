@@ -1,12 +1,12 @@
 #import <UIKit/UIKit.h>
 
-#define TI_VERSION                  @"1.4.9"
+#define TI_VERSION                  @"1.4.10"
 #define TI_GITHUB_URL               @"https://github.com/teebee1337/TWImmortal"
 #define TI_SUPPORT_URL              @"https://buymeacoffee.com/turkbro"
 
 // TWImmortal Preference Keys
 #define kTIAdBlockEnabled           @"kTIAdBlockEnabled"           // Master AdBlock toggle
-#define kTIProxyAdBlock             @"kTIProxyAdBlock"             // Live stream HLS ad-block proxy
+#define kTIProxyAdBlock             @"kTIProxyAdBlock"             // Live stream HLS ad-block proxy (default: NO)
 #define kTIFeedAds                  @"kTIFeedAds"                  // Block sponsored / headliner feed ads
 #define kTIClientAds                @"kTIClientAds"                // Neutralize VAST client ads
 #define kTIBlockUpdateNag           @"kTIBlockUpdateNag"           // Suppress update popups & nag modals

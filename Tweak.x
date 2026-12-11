@@ -641,7 +641,7 @@ static NSError *ti_manifestError(NSData *data, NSURLResponse *response, NSError 
     request.URL = components.URL;
     
     BOOL adblockEnabled = [TWImmortalSettings boolForKey:kTIAdBlockEnabled defaultValue:YES];
-    BOOL proxyEnabled = [TWImmortalSettings boolForKey:kTIProxyAdBlock defaultValue:YES];
+    BOOL proxyEnabled = [TWImmortalSettings boolForKey:kTIProxyAdBlock defaultValue:NO];
     
     if (!adblockEnabled || !proxyEnabled) {
         NSURLSession *directSession = [NSURLSession sharedSession];
@@ -763,7 +763,7 @@ static TIAssetResourceLoaderDelegate *tiResourceLoaderDelegate = nil;
 - (instancetype)initWithURL:(NSURL *)URL options:(NSDictionary<NSString *, id> *)options {
     NSString *urlStr = URL.absoluteString;
     BOOL adblockEnabled = [TWImmortalSettings boolForKey:kTIAdBlockEnabled defaultValue:YES];
-    BOOL proxyEnabled = [TWImmortalSettings boolForKey:kTIProxyAdBlock defaultValue:YES];
+    BOOL proxyEnabled = [TWImmortalSettings boolForKey:kTIProxyAdBlock defaultValue:NO];
     BOOL audioOnlyEnabled = [TWImmortalSettings boolForKey:kTIAudioOnlyMode defaultValue:NO];
     BOOL hasControlD = [TWImmortalSettings boolForKey:kTIUseControlD defaultValue:NO] && [TWImmortalSettings effectiveControlDURL].length > 0;
     BOOL hasHTTPProxy = [TWImmortalSettings effectiveProxyAddress].length > 0;
@@ -3219,49 +3219,106 @@ static UIViewController *ti_topViewController(void) {
     return vc;
 }
 
+static NSMutableArray<NSString *> *ti_toastQueue = nil;
+static BOOL ti_toastShowing = NO;
+static BOOL ti_toastObserverRegistered = NO;
+
+static UIWindow *ti_activeToastWindow(void) {
+    UIWindow *fallback = nil;
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if (![scene isKindOfClass:[UIWindowScene class]] || scene.activationState != UISceneActivationStateForegroundActive) {
+            continue;
+        }
+        UIWindowScene *ws = (UIWindowScene *)scene;
+        for (UIWindow *w in ws.windows) {
+            if (w.hidden || w.alpha <= 0.01) continue;
+            if (w.isKeyWindow) return w;
+            if (w.windowLevel == UIWindowLevelNormal) {
+                fallback = w;
+            }
+        }
+    }
+    return fallback;
+}
+
+static void ti_drainToastQueue(void) {
+    if (ti_toastShowing || !ti_toastQueue.count) return;
+    UIWindow *targetWin = ti_activeToastWindow();
+    if (!targetWin) return;
+
+    NSString *message = ti_toastQueue.firstObject;
+    [ti_toastQueue removeObjectAtIndex:0];
+    ti_toastShowing = YES;
+
+    UIView *pill = [[UIView alloc] init];
+    pill.userInteractionEnabled = NO;
+    pill.backgroundColor = [[UIColor colorWithRed:0.09 green:0.09 blue:0.11 alpha:1.0] colorWithAlphaComponent:0.94];
+    pill.layer.cornerRadius = 18.0;
+    pill.layer.borderWidth = 1.0;
+    pill.layer.borderColor = [TI_colorPurple() colorWithAlphaComponent:0.55].CGColor;
+    pill.layer.shadowColor = [UIColor blackColor].CGColor;
+    pill.layer.shadowOpacity = 0.35;
+    pill.layer.shadowRadius = 8.0;
+    pill.layer.shadowOffset = CGSizeMake(0, 3);
+    pill.layer.zPosition = 9999.0;
+    pill.alpha = 0.0;
+
+    UILabel *label = [[UILabel alloc] init];
+    label.text = message;
+    label.textColor = [UIColor whiteColor];
+    label.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightSemibold];
+    label.textAlignment = NSTextAlignmentCenter;
+    label.numberOfLines = 2;
+    [pill addSubview:label];
+
+    CGFloat maxTextW = MAX(120.0, targetWin.bounds.size.width - 72.0);
+    CGSize fit = [label sizeThatFits:CGSizeMake(maxTextW, 60.0)];
+    CGFloat w = MIN(targetWin.bounds.size.width - 40.0, fit.width + 32.0);
+    CGFloat h = MAX(36.0, fit.height + 16.0);
+    CGFloat topY = targetWin.safeAreaInsets.top + 10.0;
+    pill.frame = CGRectMake((targetWin.bounds.size.width - w) / 2.0, topY - 12.0, w, h);
+    label.frame = CGRectInset(pill.bounds, 14.0, 6.0);
+    [targetWin addSubview:pill];
+
+    [UIView animateWithDuration:0.22 delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{
+        pill.alpha = 1.0;
+        pill.frame = CGRectMake((targetWin.bounds.size.width - w) / 2.0, topY, w, h);
+    } completion:^(BOOL finished) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.4 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            [UIView animateWithDuration:0.22 delay:0 options:UIViewAnimationOptionCurveEaseIn animations:^{
+                pill.alpha = 0.0;
+                pill.frame = CGRectMake((targetWin.bounds.size.width - w) / 2.0, topY - 10.0, w, h);
+            } completion:^(BOOL done) {
+                [pill removeFromSuperview];
+                ti_toastShowing = NO;
+                ti_drainToastQueue();
+            }];
+        });
+    }];
+}
+
 void TI_showToast(NSString *message) {
     if (!message.length) return;
+    NSString *copy = [message copy];
     dispatch_async(dispatch_get_main_queue(), ^{
-        UIWindow *keyWin = nil;
-        for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
-            if ([scene isKindOfClass:[UIWindowScene class]] && scene.activationState == UISceneActivationStateForegroundActive) {
-                for (UIWindow *w in ((UIWindowScene *)scene).windows) {
-                    if (w.isKeyWindow) { keyWin = w; break; }
-                }
-            }
-            if (keyWin) break;
+        if (!ti_toastQueue) {
+            ti_toastQueue = [NSMutableArray array];
         }
-        if (!keyWin) return;
-
-        UILabel *toast = [[UILabel alloc] init];
-        toast.text = message;
-        toast.textColor = [UIColor whiteColor];
-        toast.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.82];
-        toast.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightSemibold];
-        toast.textAlignment = NSTextAlignmentCenter;
-        toast.numberOfLines = 2;
-        toast.layer.cornerRadius = 16.0;
-        toast.clipsToBounds = YES;
-        toast.alpha = 0.0;
-
-        CGSize fit = [toast sizeThatFits:CGSizeMake(keyWin.bounds.size.width - 64.0, 60.0)];
-        CGFloat w = MIN(keyWin.bounds.size.width - 48.0, fit.width + 28.0);
-        CGFloat h = MAX(34.0, fit.height + 14.0);
-        CGFloat y = keyWin.bounds.size.height - keyWin.safeAreaInsets.bottom - h - 76.0;
-        toast.frame = CGRectMake((keyWin.bounds.size.width - w) / 2.0, y, w, h);
-        [keyWin addSubview:toast];
-
-        [UIView animateWithDuration:0.2 animations:^{
-            toast.alpha = 1.0;
-        } completion:^(BOOL finished) {
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                [UIView animateWithDuration:0.25 animations:^{
-                    toast.alpha = 0.0;
-                } completion:^(BOOL done) {
-                    [toast removeFromSuperview];
-                }];
-            });
-        }];
+        if (!ti_toastObserverRegistered) {
+            ti_toastObserverRegistered = YES;
+            [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidBecomeActiveNotification
+                                                              object:nil
+                                                               queue:[NSOperationQueue mainQueue]
+                                                          usingBlock:^(NSNotification * _Nonnull note) {
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                    ti_drainToastQueue();
+                });
+            }];
+        }
+        if (ti_toastQueue.count < 5 && ![ti_toastQueue.lastObject isEqualToString:copy]) {
+            [ti_toastQueue addObject:copy];
+        }
+        ti_drainToastQueue();
     });
 }
 

@@ -314,9 +314,9 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
             case 1: {
                 cell.textLabel.text = @"Stream Video Ads (Proxy)";
                 BOOL masterOn = [TWImmortalSettings boolForKey:kTIAdBlockEnabled defaultValue:YES];
-                BOOL proxyOn = [TWImmortalSettings boolForKey:kTIProxyAdBlock defaultValue:YES];
+                BOOL proxyOn = [TWImmortalSettings boolForKey:kTIProxyAdBlock defaultValue:NO];
                 if (!masterOn || !proxyOn) {
-                    cell.detailTextLabel.text = @"Skip pre-rolls & mid-rolls via ad-free proxy";
+                    cell.detailTextLabel.text = @"Off by default (configure proxy or DoH below)";
                 } else {
                     BOOL useControlD = [TWImmortalSettings boolForKey:kTIUseControlD defaultValue:NO];
                     NSString *doh = [TWImmortalSettings effectiveControlDURL];
@@ -331,7 +331,7 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
                         cell.detailTextLabel.textColor = [UIColor systemOrangeColor];
                     }
                 }
-                cell.accessoryView = [self createSwitchWithKey:kTIProxyAdBlock defaultValue:YES];
+                cell.accessoryView = [self createSwitchWithKey:kTIProxyAdBlock defaultValue:NO];
                 break;
             }
             case 2:
@@ -638,6 +638,9 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
         }
         [TWImmortalSettings setString:normalized forKey:kTIControlDURL];
         [TWImmortalSettings setBool:(normalized.length > 0) forKey:kTIUseControlD];
+        if (normalized.length > 0) {
+            [TWImmortalSettings setBool:YES forKey:kTIProxyAdBlock];
+        }
         NSMutableIndexSet *sections = [NSMutableIndexSet indexSet];
         [sections addIndex:0];
         [sections addIndex:5];
@@ -669,6 +672,9 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
         }
         [TWImmortalSettings setString:(newAddr ?: @"") forKey:kTICustomProxyAddress];
         [TWImmortalSettings setBool:(newAddr.length > 0) forKey:kTIUseCustomProxy];
+        if (newAddr.length > 0) {
+            [TWImmortalSettings setBool:YES forKey:kTIProxyAdBlock];
+        }
         NSMutableIndexSet *sections = [NSMutableIndexSet indexSet];
         [sections addIndex:0];
         [sections addIndex:5];

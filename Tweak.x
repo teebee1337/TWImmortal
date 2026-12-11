@@ -2903,6 +2903,28 @@ void TI_handleStreamEndedForSleepTimer(NSString *reason) {
 
 void TI_registerActivePlayer(id player) {
     if (!player) return;
+    static dispatch_once_t endObsOnce;
+    dispatch_once(&endObsOnce, ^{
+        [[NSNotificationCenter defaultCenter] addObserverForName:AVPlayerItemDidPlayToEndTimeNotification
+                                                          object:nil
+                                                           queue:[NSOperationQueue mainQueue]
+                                                      usingBlock:^(NSNotification * _Nonnull note) {
+            if (TI_sleepTimerRemainingSeconds() <= 0) return;
+            AVPlayerItem *item = [note.object isKindOfClass:[AVPlayerItem class]] ? (AVPlayerItem *)note.object : nil;
+            if (!item) return;
+            BOOL isStreamAsset = NO;
+            if ([item.asset isKindOfClass:[AVURLAsset class]]) {
+                NSString *urlStr = ((AVURLAsset *)item.asset).URL.absoluteString.lowercaseString;
+                if ([urlStr containsString:@"ttvnw.net"] || [urlStr hasPrefix:@"ti-stream://"]) {
+                    isStreamAsset = YES;
+                }
+            }
+            Float64 elapsed = CMTIME_IS_NUMERIC(item.currentTime) ? CMTimeGetSeconds(item.currentTime) : 0.0;
+            if (isStreamAsset || elapsed >= 15.0) {
+                TI_handleStreamEndedForSleepTimer(@"stream reached end");
+            }
+        }];
+    });
     os_unfair_lock_lock(&ti_playersLock);
     if (!ti_activePlayers) {
         ti_activePlayers = [NSHashTable weakObjectsHashTable];
@@ -3000,6 +3022,17 @@ void TI_setSleepTimerMinutes(NSInteger minutes) {
     %orig;
     if (self.window && !self.hidden && self.alpha > 0.0) {
         TI_handleStreamEndedForSleepTimer(@"offline recommendations shown");
+    }
+    if ([TWImmortalSettings boolForKey:kTIBlockOfflineAutoplay defaultValue:YES]) {
+        self.hidden = YES;
+        self.alpha = 0.0;
+    }
+}
+
+- (void)didMoveToWindow {
+    %orig;
+    if (self.window && !self.hidden && self.alpha > 0.0) {
+        TI_handleStreamEndedForSleepTimer(@"offline recommendations window");
     }
     if ([TWImmortalSettings boolForKey:kTIBlockOfflineAutoplay defaultValue:YES]) {
         self.hidden = YES;

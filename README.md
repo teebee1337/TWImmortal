@@ -1,6 +1,6 @@
 # TWImmortal
 
-All-in-one adblock, auto drops and channel points, chat and player declutter, slider sleep timer, PiP control, and QoL tweak for Twitch on rootless iOS 15 to 16 (`arm64` / `arm64e`, ElleKit).
+All-in-one adblock, auto drops/channel points, chat and player declutter, slider sleep timer, PiP control and QoL tweak for Twitch on rootless iOS 15 to 16 (`arm64` / `arm64e`, ElleKit).
 
 <p align="center">
   <a href="https://buymeacoffee.com/turkbro">
@@ -20,17 +20,17 @@ All-in-one adblock, auto drops and channel points, chat and player declutter, sl
 
 ## Features
 
-- **Ad-Blocking:** Stream HLS ad-block proxy (via your own HTTP/HTTPS proxy or Control D DoH endpoint), feed/headliner ad removal, client VAST ad suppression, Turbo upsell/icon hiding and app update popup blocking.
-- **Chat & Player Clean-up:** Auto-accept channel chat rules (with a toggle to disable and accept manually), hide mature content warning banners, keep mod-deleted messages, confirm follow/unfollow, and optional toggles for hiding Hype Train, leaderboards, pinned messages, polls, predictions, chat header, bits, subscribe buttons, and clip button.
-- **Sleep Timer & Playback:** Native slider + preset chips + custom minutes sheet accessible from both **TWImmortal Settings** and Twitch's in-player/chat **Sleep Timer** menu, with optional screen lock on expire and early shutdown if the stream goes offline. Also includes raid blocking, offline autoplay blocking, Audio-Only mode, and PiP control.
-- **Automation & Feed:** Auto-claim Drops and Channel Points, background audio playback, feed watch-limit bypass, and optional toggles to hide Stories, short-form Clips/Reels, story promos, and Recommended/Offline sections on the Following tab.
-- **Quick Settings Access:** Open **TWImmortal Settings** from your Account Menu or directly from the docked bar at the bottom of the video player gear menu.
+- **Ad-Blocking:** Stream HLS ad-block proxy (Control D DoH or custom HTTP/HTTPS proxy), feed/headliner ad removal, client VAST ad suppression, Turbo upsell/icon hiding and app update popup blocking.
+- **Chat & Player Clean-Up:** Auto-accept chat rules, hide mature warnings, keep mod-deleted messages, confirm follow/unfollow and optional toggles to hide Hype Train, leaderboards, pinned messages, polls, predictions, chat header, bits, subscribe buttons and the clip button.
+- **Sleep Timer & Playback:** Slider, preset chips and custom minutes sheet accessible from **TWImmortal Settings** and Twitch's in-player **Sleep Timer** menu, with optional screen lock on expire and early shutdown if the stream ends. Includes raid blocking, offline autoplay blocking, Audio-Only mode and PiP control.
+- **Automation & Feed:** Auto-claim Drops and Channel Points, background audio playback, feed watch-limit bypass and toggles to hide Stories, short-form Clips/Reels, story promos and Recommended/Offline sections on the Following tab.
+- **Quick Settings Access:** Open **TWImmortal Settings** from your Account Menu or the bottom bar of the video player gear menu.
 
 ## How Ad-Block Proxy Works
 
-- **Manifest-only routing:** Only the initial `usher.ttvnw.net` `.m3u8` playlist request goes through your configured proxy or Control D DoH endpoint. Your Twitch login, chat, GraphQL calls and actual video chunks never touch the proxy.
-- **No hardcoded third-party servers:** Configure your own HTTP/HTTPS proxy or Control D DoH endpoint under **TWImmortal Settings -> Ad-Block Proxy**. For ad-free streams, route through a region that gets no ads on Twitch, such as Bulgaria, Albania, Moldova or Georgia.
-- **Automatic fallback:** If your proxy is unreachable or times out, playback falls back automatically to direct streaming.
+- **Manifest-only routing:** Only the initial `usher.ttvnw.net` `.m3u8` playlist request uses your proxy or Control D DoH endpoint. Login, chat, GraphQL calls and video chunks never touch it.
+- **Bring your own route:** Configure a Control D DoH endpoint or HTTP/HTTPS proxy under **TWImmortal Settings -> Ad-Block Proxy**. For ad-free streams, route through a region that gets no ads on Twitch (such as Bulgaria, Albania, Moldova or Georgia).
+- **Automatic fallback:** If your proxy is unreachable or times out, playback falls back to direct streaming automatically.
 
 ## Requirements
 

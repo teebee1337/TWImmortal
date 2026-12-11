@@ -2,7 +2,11 @@
 
 All-in-one adblock, auto drops and channel points, chat and player declutter, slider sleep timer, PiP control, and QoL tweak for Twitch on rootless iOS 15 to 16 (`arm64` / `arm64e`, ElleKit).
 
-[![Buy Me A Coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://buymeacoffee.com/turkbro)
+<p align="center">
+  <a href="https://buymeacoffee.com/turkbro">
+    <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="44">
+  </a>
+</p>
 
 ## Screenshots
 

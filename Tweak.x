@@ -640,9 +640,10 @@ static NSError *ti_manifestError(NSData *data, NSURLResponse *response, NSError 
     NSMutableURLRequest *request = loadingRequest.request.mutableCopy;
     request.URL = components.URL;
     
-    BOOL adblockEnabled = [TWImmortalSettings boolForKey:kTIAdBlockEnabled defaultValue:YES];
+    BOOL hasControlD = [TWImmortalSettings boolForKey:kTIUseControlD defaultValue:NO] && [TWImmortalSettings effectiveControlDURL].length > 0;
+    BOOL hasHTTPProxy = [TWImmortalSettings effectiveProxyAddress].length > 0;
     
-    if (!adblockEnabled) {
+    if (!hasControlD && !hasHTTPProxy) {
         NSURLSession *directSession = [NSURLSession sharedSession];
         [[directSession dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
             error = ti_manifestError(data, response, error);
@@ -761,13 +762,12 @@ static TIAssetResourceLoaderDelegate *tiResourceLoaderDelegate = nil;
 
 - (instancetype)initWithURL:(NSURL *)URL options:(NSDictionary<NSString *, id> *)options {
     NSString *urlStr = URL.absoluteString;
-    BOOL adblockEnabled = [TWImmortalSettings boolForKey:kTIAdBlockEnabled defaultValue:YES];
     BOOL audioOnlyEnabled = [TWImmortalSettings boolForKey:kTIAudioOnlyMode defaultValue:NO];
     BOOL hasControlD = [TWImmortalSettings boolForKey:kTIUseControlD defaultValue:NO] && [TWImmortalSettings effectiveControlDURL].length > 0;
     BOOL hasHTTPProxy = [TWImmortalSettings effectiveProxyAddress].length > 0;
     BOOL hasProxyRoute = hasControlD || hasHTTPProxy;
     
-    if (((adblockEnabled && hasProxyRoute) || audioOnlyEnabled) && [urlStr containsString:@".m3u8"] && [urlStr containsString:@"usher.ttvnw.net"]) {
+    if ((hasProxyRoute || audioOnlyEnabled) && [urlStr containsString:@".m3u8"] && [urlStr containsString:@"usher.ttvnw.net"]) {
         NSURLComponents *comps = [NSURLComponents componentsWithURL:URL resolvingAgainstBaseURL:NO];
         comps.scheme = @"ti-stream";
         URL = comps.URL;
@@ -836,11 +836,10 @@ static TIAssetResourceLoaderDelegate *tiResourceLoaderDelegate = nil;
 %hook _TtC6Twitch27HeadlinerFollowingAdManager
 
 + (instancetype)shared {
-    BOOL adblock = [TWImmortalSettings boolForKey:kTIAdBlockEnabled defaultValue:YES];
     BOOL feedAds = [TWImmortalSettings boolForKey:kTIFeedAds defaultValue:YES];
     
     _TtC6Twitch27HeadlinerFollowingAdManager *shared = %orig;
-    if (adblock && feedAds && shared) {
+    if (feedAds && shared) {
         Ivar ivar = class_getInstanceVariable(object_getClass(shared), "displayAdStateManager");
         if (ivar) {
             object_setIvar(shared, ivar, nil);
@@ -856,9 +855,7 @@ static TIAssetResourceLoaderDelegate *tiResourceLoaderDelegate = nil;
 %hook VASTAdController
 
 - (void)playAd:(id)arg1 {
-    BOOL adblock = [TWImmortalSettings boolForKey:kTIAdBlockEnabled defaultValue:YES];
-    BOOL clientAds = [TWImmortalSettings boolForKey:kTIClientAds defaultValue:YES];
-    if (adblock && clientAds) {
+    if ([TWImmortalSettings boolForKey:kTIClientAds defaultValue:YES]) {
         return;
     }
     %orig;
@@ -869,9 +866,7 @@ static TIAssetResourceLoaderDelegate *tiResourceLoaderDelegate = nil;
 %hook VASTAdExecutor
 
 - (void)executeAd:(id)arg1 {
-    BOOL adblock = [TWImmortalSettings boolForKey:kTIAdBlockEnabled defaultValue:YES];
-    BOOL clientAds = [TWImmortalSettings boolForKey:kTIClientAds defaultValue:YES];
-    if (adblock && clientAds) {
+    if ([TWImmortalSettings boolForKey:kTIClientAds defaultValue:YES]) {
         return;
     }
     %orig;

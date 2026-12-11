@@ -5,7 +5,6 @@
 #define TI_SUPPORT_URL              @"https://buymeacoffee.com/turkbro"
 
 // TWImmortal Preference Keys
-#define kTIAdBlockEnabled           @"kTIAdBlockEnabled"           // Master AdBlock toggle
 #define kTIFeedAds                  @"kTIFeedAds"                  // Block sponsored / headliner feed ads
 #define kTIClientAds                @"kTIClientAds"                // Neutralize VAST client ads
 #define kTIBlockUpdateNag           @"kTIBlockUpdateNag"           // Suppress update popups & nag modals

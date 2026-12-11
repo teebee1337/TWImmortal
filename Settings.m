@@ -251,7 +251,7 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
         case 1: return 7;
         case 2: return 4;
         case 3: return 4;
-        case 4: return 5;
+        case 4: return 4;
         case 5: return 5;
         case 6: return 7;
         default: return 0;
@@ -274,8 +274,7 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
         UIImpactFeedbackGenerator *feedback = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
         [feedback impactOccurred];
         
-        if ([key isEqualToString:kTIAdBlockEnabled] ||
-            [key isEqualToString:kTIUseCustomProxy] ||
+        if ([key isEqualToString:kTIUseCustomProxy] ||
             [key isEqualToString:kTIUseControlD]) {
             [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:5] withRowAnimation:UITableViewRowAnimationAutomatic];
         }
@@ -448,26 +447,21 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
     } else if (indexPath.section == 4) {
         switch (indexPath.row) {
             case 0:
-                cell.textLabel.text = @"Master Ad-Block";
-                cell.detailTextLabel.text = @"Enable complete ad-blocking engine";
-                cell.accessoryView = [self createSwitchWithKey:kTIAdBlockEnabled defaultValue:YES];
-                break;
-            case 1:
                 cell.textLabel.text = @"Feed & Headliner Ads";
                 cell.detailTextLabel.text = @"Hide promoted streams and feed banners";
                 cell.accessoryView = [self createSwitchWithKey:kTIFeedAds defaultValue:YES];
                 break;
-            case 2:
+            case 1:
                 cell.textLabel.text = @"Client VAST Ads";
                 cell.detailTextLabel.text = @"Block client-side ad player overlay";
                 cell.accessoryView = [self createSwitchWithKey:kTIClientAds defaultValue:YES];
                 break;
-            case 3:
+            case 2:
                 cell.textLabel.text = @"Block Update Popups";
                 cell.detailTextLabel.text = @"Suppress Twitch app update and deprecation prompts";
                 cell.accessoryView = [self createSwitchWithKey:kTIBlockUpdateNag defaultValue:YES];
                 break;
-            case 4:
+            case 3:
                 cell.textLabel.text = @"Hide Turbo Upsells & Icon";
                 cell.detailTextLabel.text = @"Hide top-bar Turbo icon, Account Menu row and upsell banners";
                 cell.accessoryView = [self createSwitchWithKey:kTIHideTurbo defaultValue:NO];

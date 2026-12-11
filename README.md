@@ -1,6 +1,6 @@
 # TWImmortal
 
-All-in-one adblock, auto drops/channel points, chat and player declutter, slider sleep timer, PiP control and QoL tweak for Twitch on rootless iOS 15+ (`arm64` / `arm64e`, ElleKit).
+Keep older Twitch versions alive on rootless iOS 15+ (`arm64` / `arm64e`, ElleKit) by blocking forced app update and deprecation popups, plus ad-blocking, auto drops/channel points, chat and player declutter, slider sleep timer, PiP control and QoL tweaks.
 
 <p align="center">
   <a href="https://buymeacoffee.com/turkbro">
@@ -20,7 +20,8 @@ All-in-one adblock, auto drops/channel points, chat and player declutter, slider
 
 ## Features
 
-- **Ad-Blocking:** Stream HLS ad-block proxy (Control D DoH or custom HTTP/HTTPS proxy), feed/headliner ad removal, client VAST ad suppression, Turbo upsell/icon hiding and app update popup blocking.
+- **Update & Deprecation Bypass:** Suppresses forced Twitch app update and deprecation popups so older versions (such as `19.4` on iOS 15+) keep working without nagging.
+- **Ad-Blocking:** Stream HLS ad-block proxy (Control D DoH or custom HTTP/HTTPS proxy), feed/headliner ad removal, client VAST ad suppression and Turbo upsell/icon hiding.
 - **Chat & Player Clean-Up:** Auto-accept chat rules, hide mature warnings, keep mod-deleted messages, confirm follow/unfollow and optional toggles to hide Hype Train, leaderboards, pinned messages, polls, predictions, chat header, bits, subscribe buttons and the clip button.
 - **Sleep Timer & Playback:** Slider, preset chips and custom minutes sheet accessible from **TWImmortal Settings** and Twitch's in-player **Sleep Timer** menu, with optional screen lock on expire and early shutdown if the stream ends. Includes raid blocking, offline autoplay blocking, Audio-Only mode and PiP control.
 - **Automation & Feed:** Auto-claim Drops and Channel Points, background audio playback, feed watch-limit bypass and toggles to hide Stories, short-form Clips/Reels, story promos and Recommended/Offline sections on the Following tab.

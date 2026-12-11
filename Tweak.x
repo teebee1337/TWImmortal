@@ -1852,27 +1852,43 @@ static void ti_collapseChatToolbar(UIView *v) {
 }
 %end
 
+static BOOL ti_isTopNavBarBadgeButton(UIView *v) {
+    if (!v) return NO;
+    NSString *aid = v.accessibilityIdentifier;
+    if (aid && ([aid isEqualToString:@"notifications_bar_button"] || [aid isEqualToString:@"social_button"])) {
+        return YES;
+    }
+    UIView *cur = v.superview;
+    int depth = 0;
+    while (cur && depth < 8) {
+        if ([cur isKindOfClass:[UINavigationBar class]]) return YES;
+        cur = cur.superview;
+        depth++;
+    }
+    return NO;
+}
+
 %hook _TtC6Twitch26BadgeControllerBadgeButton
 - (void)didMoveToSuperview {
     %orig;
-    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO] && !ti_isTopNavBarBadgeButton((UIView *)self)) {
         UIView *v = (UIView *)self;
         v.hidden = YES;
         v.alpha = 0.0;
     }
 }
 - (CGSize)intrinsicContentSize {
-    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) return CGSizeZero;
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO] && !ti_isTopNavBarBadgeButton((UIView *)self)) return CGSizeZero;
     return %orig;
 }
 - (void)setHidden:(BOOL)hidden {
-    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO] && !ti_isTopNavBarBadgeButton((UIView *)self)) {
         hidden = YES;
     }
     %orig(hidden);
 }
 - (void)setAlpha:(CGFloat)alpha {
-    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO]) {
+    if ([TWImmortalSettings boolForKey:kTIHideChatOverlays defaultValue:NO] && !ti_isTopNavBarBadgeButton((UIView *)self)) {
         alpha = 0.0;
     }
     %orig(alpha);
@@ -3607,6 +3623,116 @@ static void ti_collectLabelsAndImages(UIView *view, NSMutableArray<UILabel *> *l
     }
 }
 
+static BOOL ti_isTurboBarButtonItem(UIBarButtonItem *item) {
+    if (!item) return NO;
+    NSString *aid = item.accessibilityIdentifier;
+    if (aid && [aid rangeOfString:@"turbo" options:NSCaseInsensitiveSearch].location != NSNotFound) return YES;
+    NSString *alabel = item.accessibilityLabel;
+    if (alabel && [alabel rangeOfString:@"turbo" options:NSCaseInsensitiveSearch].location != NSNotFound) return YES;
+    UIView *cv = item.customView;
+    if (cv) {
+        NSString *caid = cv.accessibilityIdentifier;
+        if (caid && [caid rangeOfString:@"turbo" options:NSCaseInsensitiveSearch].location != NSNotFound) return YES;
+        NSString *clabel = cv.accessibilityLabel;
+        if (clabel && [clabel rangeOfString:@"turbo" options:NSCaseInsensitiveSearch].location != NSNotFound) return YES;
+    }
+    return NO;
+}
+
+static NSArray<UIBarButtonItem *> *ti_filterTurboBarItems(NSArray<UIBarButtonItem *> *items) {
+    if (!items.count || ![TWImmortalSettings boolForKey:kTIHideTurbo defaultValue:NO]) return items;
+    NSMutableArray<UIBarButtonItem *> *filtered = nil;
+    for (NSUInteger i = 0; i < items.count; i++) {
+        UIBarButtonItem *it = items[i];
+        if (ti_isTurboBarButtonItem(it)) {
+            if (!filtered) {
+                filtered = [NSMutableArray arrayWithCapacity:items.count - 1];
+                for (NSUInteger j = 0; j < i; j++) [filtered addObject:items[j]];
+            }
+        } else if (filtered) {
+            [filtered addObject:it];
+        }
+    }
+    return filtered ?: items;
+}
+
+%hook UINavigationItem
+
+- (void)setRightBarButtonItems:(NSArray<UIBarButtonItem *> *)items animated:(BOOL)animated {
+    %orig(ti_filterTurboBarItems(items), animated);
+}
+
+- (void)setRightBarButtonItems:(NSArray<UIBarButtonItem *> *)items {
+    %orig(ti_filterTurboBarItems(items));
+}
+
+%end
+
+%hook _TtC6Twitch23TurboUpsellMetadataView
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideTurbo defaultValue:NO]) {
+        ((UIView *)self).hidden = YES;
+        ((UIView *)self).alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideTurbo defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+%end
+
+%hook _TtC6Twitch24TurboUpsellTableViewCell
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideTurbo defaultValue:NO]) {
+        ((UIView *)self).hidden = YES;
+        ((UIView *)self).alpha = 0.0;
+    }
+}
+%end
+
+%hook _TtC6Twitch26TurboUpsellTableHeaderView
+- (void)didMoveToSuperview {
+    %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideTurbo defaultValue:NO]) {
+        ((UIView *)self).hidden = YES;
+        ((UIView *)self).alpha = 0.0;
+    }
+}
+- (CGSize)intrinsicContentSize {
+    if ([TWImmortalSettings boolForKey:kTIHideTurbo defaultValue:NO]) return CGSizeZero;
+    return %orig;
+}
+%end
+
+static char ti_accountTurboIndexPathsKey;
+
+static NSMutableSet<NSIndexPath *> *ti_accountTurboPaths(UITableView *tv) {
+    if (!tv) return nil;
+    NSMutableSet<NSIndexPath *> *set = objc_getAssociatedObject(tv, &ti_accountTurboIndexPathsKey);
+    if (!set) {
+        set = [NSMutableSet set];
+        objc_setAssociatedObject(tv, &ti_accountTurboIndexPathsKey, set, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return set;
+}
+
+static BOOL ti_isAccountMenuTurboCell(UITableViewCell *cell) {
+    if (!cell) return NO;
+    NSString *aid = cell.accessibilityIdentifier;
+    if (aid && [aid rangeOfString:@"turbo" options:NSCaseInsensitiveSearch].location != NSNotFound) return YES;
+    NSMutableArray<UILabel *> *labels = [NSMutableArray array];
+    NSMutableArray<UIImageView *> *images = [NSMutableArray array];
+    ti_collectLabelsAndImages(cell.contentView, labels, images);
+    for (UILabel *lbl in labels) {
+        if (lbl.text && [lbl.text rangeOfString:@"Turbo" options:NSCaseInsensitiveSearch].location != NSNotFound) {
+            return YES;
+        }
+    }
+    return NO;
+}
+
 %hook _TtC6Twitch25AccountMenuViewController
 
 - (void)viewDidLoad {
@@ -3616,14 +3742,20 @@ static void ti_collectLabelsAndImages(UIView *view, NSMutableArray<UILabel *> *l
 
 - (void)viewWillAppear:(BOOL)animated {
     %orig;
-    [(UITableView *)[self.view.subviews filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(id obj, NSDictionary *bindings) {
+    UITableView *tv = (UITableView *)[self.view.subviews filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(id obj, NSDictionary *bindings) {
         return [obj isKindOfClass:UITableView.class];
-    }]].firstObject reloadData];
+    }]].firstObject;
+    [ti_accountTurboPaths(tv) removeAllObjects];
+    [tv reloadData];
 }
 
 - (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {
     if (ti_isOurRow((UIViewController *)self, tableView, indexPath)) {
         return 50.0;
+    }
+    if ([TWImmortalSettings boolForKey:kTIHideTurbo defaultValue:NO] &&
+        [ti_accountTurboPaths(tableView) containsObject:indexPath]) {
+        return 0.0;
     }
     return %orig;
 }
@@ -3631,6 +3763,23 @@ static void ti_collectLabelsAndImages(UIView *view, NSMutableArray<UILabel *> *l
 - (void)tableView:(UITableView *)tableView willDisplayCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)indexPath {
     if (ti_isOurRow((UIViewController *)self, tableView, indexPath)) return;
     %orig;
+    if ([TWImmortalSettings boolForKey:kTIHideTurbo defaultValue:NO] && ti_isAccountMenuTurboCell(cell)) {
+        cell.hidden = YES;
+        cell.alpha = 0.0;
+        NSMutableSet<NSIndexPath *> *paths = ti_accountTurboPaths(tableView);
+        if (![paths containsObject:indexPath]) {
+            [paths addObject:indexPath];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                @try {
+                    [tableView beginUpdates];
+                    [tableView endUpdates];
+                } @catch (id ex) {}
+            });
+        }
+    } else if (cell.hidden) {
+        cell.hidden = NO;
+        cell.alpha = 1.0;
+    }
 }
 
 - (void)tableView:(UITableView *)tableView didEndDisplayingCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)indexPath {

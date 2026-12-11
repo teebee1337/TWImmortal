@@ -250,7 +250,7 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
     switch (section) {
-        case 0: return 5;
+        case 0: return 6;
         case 1: return 10;
         case 2: return 7;
         case 3: return 4;
@@ -355,6 +355,11 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
                 cell.textLabel.text = @"Block Update Popups";
                 cell.detailTextLabel.text = @"Suppress Twitch app update and deprecation prompts";
                 cell.accessoryView = [self createSwitchWithKey:kTIBlockUpdateNag defaultValue:YES];
+                break;
+            case 5:
+                cell.textLabel.text = @"Hide Turbo Upsells & Icon";
+                cell.detailTextLabel.text = @"Hide top-bar Turbo icon, Account Menu row and upsell banners";
+                cell.accessoryView = [self createSwitchWithKey:kTIHideTurbo defaultValue:NO];
                 break;
         }
     } else if (indexPath.section == 1) {

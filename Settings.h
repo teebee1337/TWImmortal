@@ -1,6 +1,6 @@
 #import <UIKit/UIKit.h>
 
-#define TI_VERSION                  @"1.4.7"
+#define TI_VERSION                  @"1.4.8"
 #define TI_GITHUB_URL               @"https://github.com/teebee1337/TWImmortal"
 #define TI_SUPPORT_URL              @"https://buymeacoffee.com/turkbro"
 
@@ -10,6 +10,7 @@
 #define kTIFeedAds                  @"kTIFeedAds"                  // Block sponsored / headliner feed ads
 #define kTIClientAds                @"kTIClientAds"                // Neutralize VAST client ads
 #define kTIBlockUpdateNag           @"kTIBlockUpdateNag"           // Suppress update popups & nag modals
+#define kTIHideTurbo                @"kTIHideTurbo"                // Hide top-bar Turbo icon, Account Menu row & upsells (default: NO)
 
 // Chat & Player Clean-up
 #define kTIHideChatOverlays         @"kTIHideChatOverlays"         // Remove hype train & leaderboards (default: NO)

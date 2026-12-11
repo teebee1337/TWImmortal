@@ -2,9 +2,15 @@
 
 All-in-one adblock, auto drops and channel points, chat and player declutter, slider sleep timer, PiP control, and QoL tweak for Twitch on rootless iOS 15 to 16 (`arm64` / `arm64e`, ElleKit).
 
+## Screenshots
+
+| Ad-Blocking | Chat & Player Clean-Up | Sleep & Playback | Automation & Feed |
+| :---: | :---: | :---: | :---: |
+| <img src="screenshots/ad-blocking.jpg" width="200" alt="TWImmortal Ad-Blocking settings"> | <img src="screenshots/chat-player.jpg" width="200" alt="TWImmortal Chat and Player Clean-Up settings"> | <img src="screenshots/sleep-playback.jpg" width="200" alt="TWImmortal Sleep and Playback settings"> | <img src="screenshots/automation-feed.jpg" width="200" alt="TWImmortal Automation, Rewards and Feed Clean-Up settings"> |
+
 ## Features
 
-- **Ad-Blocking:** Stream HLS ad-block proxy (optional Control D DoH, custom HTTP proxy or opt-in Sofia HTTP proxy), feed/headliner ad removal, client VAST ad suppression and app update popup blocking.
+- **Ad-Blocking:** Stream HLS ad-block proxy (optional Control D DoH, custom HTTP proxy or opt-in Sofia HTTP proxy), feed/headliner ad removal, client VAST ad suppression, Turbo upsell/icon hiding and app update popup blocking.
 - **Chat & Player Clean-up:** Auto-accept channel chat rules (with a toggle to disable and accept manually), hide mature content warning banners, keep mod-deleted messages, confirm follow/unfollow, and optional toggles for hiding Hype Train, leaderboards, pinned messages, polls, predictions, chat header, bits, subscribe buttons, and clip button.
 - **Sleep Timer & Playback:** Native slider + preset chips + custom minutes sheet accessible from both **TWImmortal Settings** and Twitch's in-player/chat **Sleep Timer** menu, with optional screen lock on expire and early shutdown if the stream goes offline. Also includes raid blocking, offline autoplay blocking, Audio-Only mode, and PiP control.
 - **Automation & Feed:** Auto-claim Drops and Channel Points, background audio playback, feed watch-limit bypass, and optional toggles to hide Stories, short-form Clips/Reels, story promos, and Recommended/Offline sections on the Following tab.

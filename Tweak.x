@@ -394,74 +394,109 @@ void TI_testActiveProxy(void (^completion)(BOOL ok, NSString *summary)) {
         });
     };
 
-    CFAbsoluteTime start = CFAbsoluteTimeGetCurrent();
+    NSMutableArray<NSString *> *results = [NSMutableArray array];
+    dispatch_group_t grp = dispatch_group_create();
+
+    // 1. Test Control D endpoints
     if ([TWImmortalSettings boolForKey:kTIUseControlD defaultValue:NO]) {
-        NSString *dohURL = [TWImmortalSettings effectiveControlDURL];
-        if (dohURL.length > 0) {
+        NSArray<NSString *> *urls = [TWImmortalSettings effectiveControlDURLs];
+        for (NSString *dohURL in urls) {
+            dispatch_group_enter(grp);
+            CFAbsoluteTime start = CFAbsoluteTimeGetCurrent();
             ti_resolveHostViaControlDEx(@"usher.ttvnw.net", dohURL, YES, ^(NSString *ipv4) {
                 long ms = (long)llround((CFAbsoluteTimeGetCurrent() - start) * 1000.0);
+                NSURL *u = [NSURL URLWithString:dohURL];
+                NSString *name = u.path.lastPathComponent.length ? u.path.lastPathComponent : u.host;
                 if (ipv4.length) {
-                    finish(YES, [NSString stringWithFormat:@"Control D DoH resolved usher.ttvnw.net -> %@ (%ld ms)", ipv4, ms]);
+                    @synchronized (results) {
+                        [results addObject:[NSString stringWithFormat:@"• Control D [%@]: Resolved -> %@ (%ld ms)", name, ipv4, ms]];
+                    }
                 } else {
-                    finish(NO, [NSString stringWithFormat:@"Control D DoH failed to resolve usher.ttvnw.net (%ld ms). Check your DoH URL.", ms]);
+                    @synchronized (results) {
+                        [results addObject:[NSString stringWithFormat:@"• Control D [%@]: FAILED (%ld ms)", name, ms]];
+                    }
                 }
+                dispatch_group_leave(grp);
             });
+        }
+    }
+
+    // 2. Test Custom HTTP Proxies
+    if ([TWImmortalSettings boolForKey:kTIUseCustomProxy defaultValue:NO]) {
+        NSArray<NSString *> *proxyList = [TWImmortalSettings effectiveProxyAddresses];
+        for (NSString *proxyAddr in proxyList) {
+            NSDictionary *info = TIParseProxyAddress(proxyAddr);
+            if (!info) continue;
+            dispatch_group_enter(grp);
+            CFAbsoluteTime start = CFAbsoluteTimeGetCurrent();
+            NSString *label = [NSString stringWithFormat:@"%@:%@", info[@"host"], info[@"port"]];
+            NSURLSessionConfiguration *config = [NSURLSessionConfiguration ephemeralSessionConfiguration];
+            config.timeoutIntervalForRequest = 6.0;
+            config.timeoutIntervalForResource = 8.0;
+            config.connectionProxyDictionary = @{
+                @"HTTPEnable" : @YES,
+                @"HTTPProxy" : info[@"host"],
+                @"HTTPPort" : info[@"port"],
+                @"HTTPSEnable" : @YES,
+                @"HTTPSProxy" : info[@"host"],
+                @"HTTPSPort" : info[@"port"]
+            };
+
+            TIProxyAuthDelegate *authDelegate = nil;
+            NSString *user = info[@"user"];
+            NSString *pass = info[@"pass"];
+            if (user.length > 0) {
+                authDelegate = [[TIProxyAuthDelegate alloc] init];
+                authDelegate.username = user;
+                authDelegate.password = pass ?: @"";
+                NSString *creds = [NSString stringWithFormat:@"%@:%@", user, pass ?: @""];
+                NSString *b64 = [[creds dataUsingEncoding:NSUTF8StringEncoding] base64EncodedStringWithOptions:0];
+                if (b64.length > 0) {
+                    config.HTTPAdditionalHeaders = @{
+                        @"Proxy-Authorization": [@"Basic " stringByAppendingString:b64]
+                    };
+                }
+            }
+
+            NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://usher.ttvnw.net/"]];
+            req.HTTPMethod = @"HEAD";
+            req.timeoutInterval = 6.0;
+
+            NSURLSession *session = [NSURLSession sessionWithConfiguration:config delegate:authDelegate delegateQueue:nil];
+            [[session dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+                [session finishTasksAndInvalidate];
+                long ms = (long)llround((CFAbsoluteTimeGetCurrent() - start) * 1000.0);
+                if (!error && [response isKindOfClass:[NSHTTPURLResponse class]]) {
+                    NSInteger code = ((NSHTTPURLResponse *)response).statusCode;
+                    @synchronized (results) {
+                        [results addObject:[NSString stringWithFormat:@"• HTTP Proxy [%@]: HTTP %ld (%ld ms)", label, (long)code, ms]];
+                    }
+                } else {
+                    NSString *reason = error ? error.localizedDescription : @"Invalid response";
+                    @synchronized (results) {
+                        [results addObject:[NSString stringWithFormat:@"• HTTP Proxy [%@]: FAILED (%ld ms) - %@", label, ms, reason]];
+                    }
+                }
+                dispatch_group_leave(grp);
+            }] resume];
+        }
+    }
+
+    dispatch_group_notify(grp, dispatch_get_main_queue(), ^{
+        if (results.count == 0) {
+            finish(NO, @"No active Control D DoH or Custom HTTP Proxy routes enabled to test.");
             return;
         }
-    }
-
-    NSString *proxyAddr = [TWImmortalSettings effectiveProxyAddress];
-    NSDictionary *info = TIParseProxyAddress(proxyAddr);
-    if (!info) {
-        finish(NO, @"No proxy or Control D route is enabled. Configure Custom HTTP Proxy or Control D DoH first.");
-        return;
-    }
-
-    NSString *label = [NSString stringWithFormat:@"%@:%@", info[@"host"], info[@"port"]];
-    NSURLSessionConfiguration *config = [NSURLSessionConfiguration ephemeralSessionConfiguration];
-    config.timeoutIntervalForRequest = 6.0;
-    config.timeoutIntervalForResource = 8.0;
-    config.connectionProxyDictionary = @{
-        @"HTTPEnable" : @YES,
-        @"HTTPProxy" : info[@"host"],
-        @"HTTPPort" : info[@"port"],
-        @"HTTPSEnable" : @YES,
-        @"HTTPSProxy" : info[@"host"],
-        @"HTTPSPort" : info[@"port"]
-    };
-
-    TIProxyAuthDelegate *authDelegate = nil;
-    NSString *user = info[@"user"];
-    NSString *pass = info[@"pass"];
-    if (user.length > 0) {
-        authDelegate = [[TIProxyAuthDelegate alloc] init];
-        authDelegate.username = user;
-        authDelegate.password = pass ?: @"";
-        NSString *creds = [NSString stringWithFormat:@"%@:%@", user, pass ?: @""];
-        NSString *b64 = [[creds dataUsingEncoding:NSUTF8StringEncoding] base64EncodedStringWithOptions:0];
-        if (b64.length > 0) {
-            config.HTTPAdditionalHeaders = @{
-                @"Proxy-Authorization": [@"Basic " stringByAppendingString:b64]
-            };
+        BOOL anySuccess = NO;
+        for (NSString *r in results) {
+            if (![r containsString:@"FAILED"]) {
+                anySuccess = YES;
+                break;
+            }
         }
-    }
-
-    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://usher.ttvnw.net/"]];
-    req.HTTPMethod = @"HEAD";
-    req.timeoutInterval = 6.0;
-
-    NSURLSession *session = [NSURLSession sessionWithConfiguration:config delegate:authDelegate delegateQueue:nil];
-    [[session dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
-        [session finishTasksAndInvalidate];
-        long ms = (long)llround((CFAbsoluteTimeGetCurrent() - start) * 1000.0);
-        if (!error && [response isKindOfClass:[NSHTTPURLResponse class]]) {
-            NSInteger code = ((NSHTTPURLResponse *)response).statusCode;
-            finish(YES, [NSString stringWithFormat:@"HTTP proxy %@ reached usher.ttvnw.net (HTTP %ld, %ld ms)", label, (long)code, ms]);
-        } else {
-            NSString *reason = error ? error.localizedDescription : @"Invalid response";
-            finish(NO, [NSString stringWithFormat:@"HTTP proxy %@ failed (%ld ms): %@", label, ms, reason]);
-        }
-    }] resume];
+        NSString *summary = [results componentsJoinedByString:@"\n\n"];
+        finish(anySuccess, summary);
+    });
 }
 
 static NSData *ti_decodeChunkedHTTPBody(NSData *raw) {
@@ -611,6 +646,65 @@ static BOOL ti_isValidManifest(NSData *data) {
     return [text isEqualToString:@"#EXTM3U"] || [text hasPrefix:@"#EXTM3U\n"] || [text hasPrefix:@"#EXTM3U\r\n"];
 }
 
+static BOOL ti_manifestHasAdMarkers(NSData *data) {
+    if (!data.length) return NO;
+    NSString *text = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+    if (!text.length) return NO;
+    return [text containsString:@"#EXT-X-DATERANGE:ID=\"stitched-ad-"] ||
+           [text containsString:@"twitch-stitched-ad"] ||
+           [text containsString:@"X-TV-TWITCH-AD"] ||
+           [text containsString:@"stitched-ad"] ||
+           [text containsString:@"stitched"] ||
+           [text containsString:@"twitch:stitched"];
+}
+
+static NSData *ti_stripAdSegmentsFromManifest(NSData *data) {
+    if (!data.length || ![TWImmortalSettings boolForKey:kTIStripAdSegments defaultValue:YES]) {
+        return data;
+    }
+    NSString *text = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+    if (!text.length || (![text containsString:@"stitched"] && ![text containsString:@"EXT-X-DATERANGE"])) {
+        return data;
+    }
+
+    NSArray<NSString *> *lines = [text componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]];
+    NSMutableArray<NSString *> *keptLines = [NSMutableArray arrayWithCapacity:lines.count];
+    BOOL inAdBlock = NO;
+
+    for (NSUInteger i = 0; i < lines.count; i++) {
+        NSString *line = lines[i];
+        NSString *trimmed = [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+
+        // Detect ad range tags or SCTE-35 markers
+        if ([trimmed hasPrefix:@"#EXT-X-DATERANGE:"] && ([trimmed containsString:@"stitched"] || [trimmed containsString:@"ad"])) {
+            continue; // strip ad tag
+        }
+        if ([trimmed hasPrefix:@"#EXT-X-TWITCH-PREVIEW"] || [trimmed containsString:@"twitch-stitched-ad"]) {
+            inAdBlock = YES;
+            continue;
+        }
+
+        // Detect segment URIs
+        if (![trimmed hasPrefix:@"#"] && trimmed.length > 0) {
+            if ([trimmed containsString:@"stitched-ad"] || [trimmed containsString:@"/ad/"] || inAdBlock) {
+                inAdBlock = NO;
+                continue; // drop this ad segment
+            }
+        }
+
+        if ([trimmed hasPrefix:@"#EXTINF:"] && (inAdBlock || [trimmed containsString:@"ad"])) {
+            continue; // drop the EXTINF metadata for the ad segment
+        }
+
+        inAdBlock = NO;
+        [keptLines addObject:line];
+    }
+
+    NSString *resultStr = [[keptLines componentsJoinedByString:@"\n"] stringByAppendingString:@"\n"];
+    NSData *resultData = [resultStr dataUsingEncoding:NSUTF8StringEncoding];
+    return resultData.length > 0 ? resultData : data;
+}
+
 static NSError *ti_manifestError(NSData *data, NSURLResponse *response, NSError *error) {
     if (error) return error;
     NSInteger status = [response isKindOfClass:[NSHTTPURLResponse class]] ? ((NSHTTPURLResponse *)response).statusCode : 0;
@@ -651,27 +745,52 @@ static NSError *ti_manifestError(NSData *data, NSURLResponse *response, NSError 
     }
 
     void (^runHTTPProxyAndDirectFallback)(void) = ^{
-        NSString *proxyAddr = [TWImmortalSettings effectiveProxyAddress];
-        NSDictionary *info = TIParseProxyAddress(proxyAddr);
-        if (!info) {
+        NSArray<NSString *> *proxyList = [TWImmortalSettings effectiveProxyAddresses];
+        if (proxyList.count == 0) {
             NSURLSession *directSession = [NSURLSession sharedSession];
             [[directSession dataTaskWithRequest:request completionHandler:^(NSData *fData, NSURLResponse *fRes, NSError *fErr) {
                 fErr = ti_manifestError(fData, fRes, fErr);
                 if (fErr) {
                     [loadingRequest finishLoadingWithError:fErr];
                 } else {
-                    [dataRequest respondWithData:ti_filterAudioOnlyManifest(fData)];
+                    NSData *clean = ti_stripAdSegmentsFromManifest(fData);
+                    [dataRequest respondWithData:ti_filterAudioOnlyManifest(clean)];
                     [loadingRequest finishLoading];
                 }
             }] resume];
             return;
         }
-        NSURLSessionConfiguration *config = [NSURLSessionConfiguration ephemeralSessionConfiguration];
-        config.timeoutIntervalForRequest = 6.0;
-        config.timeoutIntervalForResource = 10.0;
-        
-        TIProxyAuthDelegate *authDelegate = nil;
-        if (info) {
+
+        // Try proxy endpoints in order
+        __block NSUInteger proxyIdx = 0;
+        void (^__block tryNextProxy)(void);
+        void (^tryNextProxyBlock)(void) = ^{
+            if (proxyIdx >= proxyList.count) {
+                // All proxies exhausted, direct fallback
+                NSURLSession *directSession = [NSURLSession sharedSession];
+                [[directSession dataTaskWithRequest:request completionHandler:^(NSData *fData, NSURLResponse *fRes, NSError *fErr) {
+                    fErr = ti_manifestError(fData, fRes, fErr);
+                    if (fErr) {
+                        [loadingRequest finishLoadingWithError:fErr];
+                    } else {
+                        NSData *clean = ti_stripAdSegmentsFromManifest(fData);
+                        [dataRequest respondWithData:ti_filterAudioOnlyManifest(clean)];
+                        [loadingRequest finishLoading];
+                    }
+                }] resume];
+                return;
+            }
+
+            NSString *pAddr = proxyList[proxyIdx++];
+            NSDictionary *info = TIParseProxyAddress(pAddr);
+            if (!info) {
+                tryNextProxy();
+                return;
+            }
+
+            NSURLSessionConfiguration *config = [NSURLSessionConfiguration ephemeralSessionConfiguration];
+            config.timeoutIntervalForRequest = 6.0;
+            config.timeoutIntervalForResource = 10.0;
             config.connectionProxyDictionary = @{
                 @"HTTPEnable" : @YES,
                 @"HTTPProxy" : info[@"host"],
@@ -680,6 +799,8 @@ static NSError *ti_manifestError(NSData *data, NSURLResponse *response, NSError 
                 @"HTTPSProxy" : info[@"host"],
                 @"HTTPSPort" : info[@"port"]
             };
+
+            TIProxyAuthDelegate *authDelegate = nil;
             NSString *user = info[@"user"];
             NSString *pass = info[@"pass"];
             if (user.length > 0) {
@@ -694,49 +815,111 @@ static NSError *ti_manifestError(NSData *data, NSURLResponse *response, NSError 
                     };
                 }
             }
-        }
-        
-        NSURLSession *session = [NSURLSession sessionWithConfiguration:config delegate:authDelegate delegateQueue:nil];
-        [[session dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
-            [session finishTasksAndInvalidate];
-            if (!ti_manifestError(data, response, error)) {
-                [dataRequest respondWithData:ti_filterAudioOnlyManifest(data)];
-                [loadingRequest finishLoading];
-            } else {
-                NSURLSession *fallbackSession = [NSURLSession sharedSession];
-                [[fallbackSession dataTaskWithRequest:request completionHandler:^(NSData *fData, NSURLResponse *fRes, NSError *fErr) {
-                    fErr = ti_manifestError(fData, fRes, fErr);
-                    if (fErr) {
-                        [loadingRequest finishLoadingWithError:fErr];
-                    } else {
-                        [dataRequest respondWithData:ti_filterAudioOnlyManifest(fData)];
-                        [loadingRequest finishLoading];
-                    }
-                }] resume];
-            }
-        }] resume];
+
+            NSURLSession *session = [NSURLSession sessionWithConfiguration:config delegate:authDelegate delegateQueue:nil];
+            [[session dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+                [session finishTasksAndInvalidate];
+                if (!ti_manifestError(data, response, error)) {
+                    NSData *clean = ti_stripAdSegmentsFromManifest(data);
+                    [dataRequest respondWithData:ti_filterAudioOnlyManifest(clean)];
+                    [loadingRequest finishLoading];
+                } else {
+                    tryNextProxy();
+                }
+            }] resume];
+        };
+        tryNextProxy = tryNextProxyBlock;
+        tryNextProxy();
     };
 
     if ([TWImmortalSettings boolForKey:kTIUseControlD defaultValue:NO]) {
-        NSString *dohURL = [TWImmortalSettings effectiveControlDURL];
-        if (dohURL.length > 0) {
-            ti_resolveHostViaControlD(request.URL.host, dohURL, ^(NSString *ipv4) {
-                if (ipv4.length) {
-                    ti_fetchHTTPSViaIP(request, ipv4, ^(NSData *data, NSError *err) {
-                        if (!err && ti_isValidManifest(data)) {
-                            ti_log(@"[ControlD] Served manifest via %@", ipv4);
-                            [dataRequest respondWithData:ti_filterAudioOnlyManifest(data)];
-                            [loadingRequest finishLoading];
-                        } else {
-                            ti_log(@"[ControlD] Fetch failed via %@, falling back to HTTP proxy", ipv4);
-                            runHTTPProxyAndDirectFallback();
-                        }
-                    });
+        NSArray<NSString *> *dohURLs = [TWImmortalSettings effectiveControlDURLs];
+        if (dohURLs.count > 0) {
+            BOOL allowRacing = [TWImmortalSettings boolForKey:kTIControlDRacing defaultValue:YES] && dohURLs.count > 1;
+
+            if (!allowRacing || dohURLs.count == 1) {
+                // Single endpoint or sequential
+                NSString *dohURL = dohURLs.firstObject;
+                ti_resolveHostViaControlD(request.URL.host, dohURL, ^(NSString *ipv4) {
+                    if (ipv4.length) {
+                        ti_fetchHTTPSViaIP(request, ipv4, ^(NSData *data, NSError *err) {
+                            if (!err && ti_isValidManifest(data)) {
+                                ti_log(@"[ControlD] Served manifest via %@", ipv4);
+                                NSData *clean = ti_stripAdSegmentsFromManifest(data);
+                                [dataRequest respondWithData:ti_filterAudioOnlyManifest(clean)];
+                                [loadingRequest finishLoading];
+                            } else {
+                                ti_log(@"[ControlD] Fetch failed via %@, falling back to HTTP proxy", ipv4);
+                                runHTTPProxyAndDirectFallback();
+                            }
+                        });
+                    } else {
+                        ti_log(@"[ControlD] DoH resolve failed, falling back to HTTP proxy");
+                        runHTTPProxyAndDirectFallback();
+                    }
+                });
+                return YES;
+            }
+
+            // Multi-endpoint race for an ad-free stream
+            __block BOOL resolvedAny = NO;
+            __block NSUInteger remaining = dohURLs.count;
+            __block NSData *firstCleanManifest = nil;
+            __block NSData *firstAnyManifest = nil;
+
+            void (^evaluateCompletion)(void) = ^{
+                if (firstCleanManifest) {
+                    ti_log(@"[ControlD-Race] Winner: Clean ad-free manifest found");
+                    NSData *clean = ti_stripAdSegmentsFromManifest(firstCleanManifest);
+                    [dataRequest respondWithData:ti_filterAudioOnlyManifest(clean)];
+                    [loadingRequest finishLoading];
+                } else if (firstAnyManifest) {
+                    ti_log(@"[ControlD-Race] No completely ad-free manifest; serving fallback stripped manifest");
+                    NSData *clean = ti_stripAdSegmentsFromManifest(firstAnyManifest);
+                    [dataRequest respondWithData:ti_filterAudioOnlyManifest(clean)];
+                    [loadingRequest finishLoading];
                 } else {
-                    ti_log(@"[ControlD] DoH resolve failed, falling back to HTTP proxy");
+                    ti_log(@"[ControlD-Race] All endpoints failed; falling back to HTTP proxy");
                     runHTTPProxyAndDirectFallback();
                 }
-            });
+            };
+
+            for (NSString *dohURL in dohURLs) {
+                ti_resolveHostViaControlD(request.URL.host, dohURL, ^(NSString *ipv4) {
+                    if (ipv4.length) {
+                        ti_fetchHTTPSViaIP(request, ipv4, ^(NSData *data, NSError *err) {
+                            @synchronized (loadingRequest) {
+                                remaining--;
+                                if (!err && ti_isValidManifest(data)) {
+                                    BOOL hasAds = ti_manifestHasAdMarkers(data);
+                                    if (!hasAds && !firstCleanManifest) {
+                                        firstCleanManifest = data;
+                                        if (!resolvedAny) {
+                                            resolvedAny = YES;
+                                            evaluateCompletion();
+                                            return;
+                                        }
+                                    } else if (!firstAnyManifest) {
+                                        firstAnyManifest = data;
+                                    }
+                                }
+                                if (remaining == 0 && !resolvedAny) {
+                                    resolvedAny = YES;
+                                    evaluateCompletion();
+                                }
+                            }
+                        });
+                    } else {
+                        @synchronized (loadingRequest) {
+                            remaining--;
+                            if (remaining == 0 && !resolvedAny) {
+                                resolvedAny = YES;
+                                evaluateCompletion();
+                            }
+                        }
+                    }
+                });
+            }
             return YES;
         }
     }

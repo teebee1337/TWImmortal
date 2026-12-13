@@ -38,9 +38,19 @@
     return @"";
 }
 
++ (NSArray<NSString *> *)effectiveProxyAddresses {
+    NSString *raw = [self effectiveProxyAddress];
+    return TI_parseProxyAddresses(raw);
+}
+
 + (NSString *)effectiveControlDURL {
     NSString *custom = [[self stringForKey:kTIControlDURL defaultValue:@""] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     return custom.length > 0 ? custom : @"";
+}
+
++ (NSArray<NSString *> *)effectiveControlDURLs {
+    NSString *raw = [self effectiveControlDURL];
+    return TI_parseControlDURLs(raw);
 }
 
 @end
@@ -106,6 +116,211 @@ NSString *TI_normalizeControlDURL(NSString *rawURL) {
     }
     return trimmed;
 }
+
+NSArray<NSString *> *TI_parseControlDURLs(NSString *rawURLs) {
+    if (!rawURLs.length) return @[];
+    NSMutableOrderedSet<NSString *> *set = [NSMutableOrderedSet orderedSet];
+    // Split by comma, semicolon, newline or tab
+    NSCharacterSet *delims = [NSCharacterSet characterSetWithCharactersInString:@",;\n\r\t"];
+    NSArray<NSString *> *tokens = [rawURLs componentsSeparatedByCharactersInSet:delims];
+    for (NSString *t in tokens) {
+        NSString *norm = TI_normalizeControlDURL(t);
+        if (norm.length > 0) {
+            [set addObject:norm];
+        }
+    }
+    return [set array];
+}
+
+NSArray<NSString *> *TI_parseProxyAddresses(NSString *rawAddresses) {
+    if (!rawAddresses.length) return @[];
+    NSMutableOrderedSet<NSString *> *set = [NSMutableOrderedSet orderedSet];
+    NSCharacterSet *delims = [NSCharacterSet characterSetWithCharactersInString:@",;\n\r\t"];
+    NSArray<NSString *> *tokens = [rawAddresses componentsSeparatedByCharactersInSet:delims];
+    for (NSString *t in tokens) {
+        NSString *trimmed = [t stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        if (trimmed.length > 0 && TI_isValidProxyAddress(trimmed)) {
+            [set addObject:trimmed];
+        }
+    }
+    return [set array];
+}
+
+@interface TIControlDEndpointsViewController : UIViewController
+@property (nonatomic, copy) void (^onSaved)(void);
+@property (nonatomic, strong) UITextView *textView;
+@end
+
+@implementation TIControlDEndpointsViewController
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = @"Control D Endpoints";
+    self.view.backgroundColor = TI_colorBackground();
+    TI_applyCharcoalNavBar(self.navigationController.navigationBar);
+
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel
+                                                                                          target:self
+                                                                                          action:@selector(cancelTapped)];
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemSave
+                                                                                           target:self
+                                                                                           action:@selector(saveTapped)];
+
+    UILabel *header = [[UILabel alloc] init];
+    header.translatesAutoresizingMaskIntoConstraints = NO;
+    header.text = @"Enter one Control D DoH URL per line.\nWhen multiple endpoints are provided, TWImmortal queries them in parallel and selects the clean, ad-free stream.";
+    header.textColor = TI_colorTextSecondary();
+    header.font = [UIFont systemFontOfSize:13 weight:UIFontWeightRegular];
+    header.numberOfLines = 0;
+    [self.view addSubview:header];
+
+    self.textView = [[UITextView alloc] init];
+    self.textView.translatesAutoresizingMaskIntoConstraints = NO;
+    self.textView.backgroundColor = TI_colorSurface();
+    self.textView.textColor = TI_colorTextPrimary();
+    self.textView.font = [UIFont monospacedSystemFontOfSize:13 weight:UIFontWeightRegular];
+    self.textView.layer.cornerRadius = 10.0;
+    self.textView.layer.masksToBounds = YES;
+    self.textView.keyboardType = UIKeyboardTypeURL;
+    self.textView.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    self.textView.autocorrectionType = UITextAutocorrectionTypeNo;
+    self.textView.textContainerInset = UIEdgeInsetsMake(12, 12, 12, 12);
+
+    NSArray<NSString *> *urls = [TWImmortalSettings effectiveControlDURLs];
+    if (urls.count > 0) {
+        self.textView.text = [urls componentsJoinedByString:@"\n"];
+    } else {
+        self.textView.text = @"";
+    }
+    [self.view addSubview:self.textView];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [header.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:16],
+        [header.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:16],
+        [header.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-16],
+
+        [self.textView.topAnchor constraintEqualToAnchor:header.bottomAnchor constant:12],
+        [self.textView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:16],
+        [self.textView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-16],
+        [self.textView.bottomAnchor constraintEqualToAnchor:self.view.keyboardLayoutGuide.topAnchor constant:-16]
+    ]];
+
+    [self.textView becomeFirstResponder];
+}
+
+- (void)cancelTapped {
+    [self.view endEditing:YES];
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (void)saveTapped {
+    [self.view endEditing:YES];
+    NSString *raw = self.textView.text ?: @"";
+    NSArray<NSString *> *parsed = TI_parseControlDURLs(raw);
+    if (raw.length > 0 && parsed.count == 0) {
+        UIAlertController *err = [UIAlertController alertControllerWithTitle:@"Invalid Endpoints"
+                                                                     message:@"Please enter valid DoH URLs such as https://dns.controld.com/your-id"
+                                                              preferredStyle:UIAlertControllerStyleAlert];
+        [err addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+        [self presentViewController:err animated:YES completion:nil];
+        return;
+    }
+    NSString *stored = [parsed componentsJoinedByString:@"\n"];
+    [TWImmortalSettings setString:stored forKey:kTIControlDURL];
+    [TWImmortalSettings setBool:(parsed.count > 0) forKey:kTIUseControlD];
+    if (self.onSaved) self.onSaved();
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+@end
+
+@interface TIHTTPProxiesViewController : UIViewController
+@property (nonatomic, copy) void (^onSaved)(void);
+@property (nonatomic, strong) UITextView *textView;
+@end
+
+@implementation TIHTTPProxiesViewController
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = @"Custom HTTP Proxies";
+    self.view.backgroundColor = TI_colorBackground();
+    TI_applyCharcoalNavBar(self.navigationController.navigationBar);
+
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel
+                                                                                          target:self
+                                                                                          action:@selector(cancelTapped)];
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemSave
+                                                                                           target:self
+                                                                                           action:@selector(saveTapped)];
+
+    UILabel *header = [[UILabel alloc] init];
+    header.translatesAutoresizingMaskIntoConstraints = NO;
+    header.text = @"Enter one HTTP/HTTPS proxy per line (host:port or user:pass@host:port).\nUsed for stream manifests (try ad-free regions like Bulgaria or Moldova).";
+    header.textColor = TI_colorTextSecondary();
+    header.font = [UIFont systemFontOfSize:13 weight:UIFontWeightRegular];
+    header.numberOfLines = 0;
+    [self.view addSubview:header];
+
+    self.textView = [[UITextView alloc] init];
+    self.textView.translatesAutoresizingMaskIntoConstraints = NO;
+    self.textView.backgroundColor = TI_colorSurface();
+    self.textView.textColor = TI_colorTextPrimary();
+    self.textView.font = [UIFont monospacedSystemFontOfSize:13 weight:UIFontWeightRegular];
+    self.textView.layer.cornerRadius = 10.0;
+    self.textView.layer.masksToBounds = YES;
+    self.textView.keyboardType = UIKeyboardTypeURL;
+    self.textView.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    self.textView.autocorrectionType = UITextAutocorrectionTypeNo;
+    self.textView.textContainerInset = UIEdgeInsetsMake(12, 12, 12, 12);
+
+    NSArray<NSString *> *proxies = [TWImmortalSettings effectiveProxyAddresses];
+    if (proxies.count > 0) {
+        self.textView.text = [proxies componentsJoinedByString:@"\n"];
+    } else {
+        self.textView.text = @"";
+    }
+    [self.view addSubview:self.textView];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [header.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:16],
+        [header.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:16],
+        [header.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-16],
+
+        [self.textView.topAnchor constraintEqualToAnchor:header.bottomAnchor constant:12],
+        [self.textView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:16],
+        [self.textView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-16],
+        [self.textView.bottomAnchor constraintEqualToAnchor:self.view.keyboardLayoutGuide.topAnchor constant:-16]
+    ]];
+
+    [self.textView becomeFirstResponder];
+}
+
+- (void)cancelTapped {
+    [self.view endEditing:YES];
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (void)saveTapped {
+    [self.view endEditing:YES];
+    NSString *raw = self.textView.text ?: @"";
+    NSArray<NSString *> *parsed = TI_parseProxyAddresses(raw);
+    if (raw.length > 0 && parsed.count == 0) {
+        UIAlertController *err = [UIAlertController alertControllerWithTitle:@"Invalid Proxy Address"
+                                                                     message:@"Please enter valid proxies in host:port or user:pass@host:port format."
+                                                              preferredStyle:UIAlertControllerStyleAlert];
+        [err addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+        [self presentViewController:err animated:YES completion:nil];
+        return;
+    }
+    NSString *stored = [parsed componentsJoinedByString:@"\n"];
+    [TWImmortalSettings setString:stored forKey:kTICustomProxyAddress];
+    [TWImmortalSettings setBool:(parsed.count > 0) forKey:kTIUseCustomProxy];
+    if (self.onSaved) self.onSaved();
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+@end
 
 @interface TWImmortalSettingsViewController ()
 @property (nonatomic, assign) BOOL testingProxy;
@@ -251,8 +466,8 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
         case 1: return 7;
         case 2: return 4;
         case 3: return 4;
-        case 4: return 4;
-        case 5: return 5;
+        case 4: return 5;
+        case 5: return 6;
         case 6: return 7;
         default: return 0;
     }
@@ -466,33 +681,54 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
                 cell.detailTextLabel.text = @"Hide top-bar Turbo icon, Account Menu row and upsell banners";
                 cell.accessoryView = [self createSwitchWithKey:kTIHideTurbo defaultValue:NO];
                 break;
+            case 4:
+                cell.textLabel.text = @"Strip Ad Video Segments";
+                cell.detailTextLabel.text = @"Filter stitched ad markers from stream playlists";
+                cell.accessoryView = [self createSwitchWithKey:kTIStripAdSegments defaultValue:YES];
+                break;
         }
     } else if (indexPath.section == 5) {
         if (indexPath.row == 0) {
             cell.textLabel.text = @"Control D DoH";
-            cell.detailTextLabel.text = @"Prioritized first; route Twitch through an ad-free region like Bulgaria";
+            cell.detailTextLabel.text = @"Prioritized first; route Twitch through ad-free regions";
             cell.accessoryView = [self createSwitchWithKey:kTIUseControlD defaultValue:NO];
         } else if (indexPath.row == 1) {
             cell.selectionStyle = UITableViewCellSelectionStyleDefault;
             cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
-            cell.textLabel.text = @"Control D DoH URL";
-            NSString *doh = [TWImmortalSettings effectiveControlDURL];
-            cell.detailTextLabel.text = doh.length > 0 ? doh : @"Not set (tap to configure)";
+            cell.textLabel.text = @"Control D Endpoints";
+            NSArray<NSString *> *urls = [TWImmortalSettings effectiveControlDURLs];
+            if (urls.count > 1) {
+                cell.detailTextLabel.text = [NSString stringWithFormat:@"%lu endpoints configured (multi-route race)", (unsigned long)urls.count];
+            } else if (urls.count == 1) {
+                cell.detailTextLabel.text = urls.firstObject;
+            } else {
+                cell.detailTextLabel.text = @"Not set (tap to configure)";
+            }
         } else if (indexPath.row == 2) {
-            cell.textLabel.text = @"Custom HTTP Proxy";
-            cell.detailTextLabel.text = @"Fallback HTTP/HTTPS proxy for stream manifests (try ad-free regions like Bulgaria)";
-            cell.accessoryView = [self createSwitchWithKey:kTIUseCustomProxy defaultValue:NO];
+            cell.textLabel.text = @"Race Multiple Endpoints";
+            cell.detailTextLabel.text = @"Query all DoH endpoints in parallel and pick the ad-free stream";
+            cell.accessoryView = [self createSwitchWithKey:kTIControlDRacing defaultValue:YES];
         } else if (indexPath.row == 3) {
-            cell.selectionStyle = UITableViewCellSelectionStyleDefault;
-            cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
-            cell.textLabel.text = @"Custom Proxy Address";
-            NSString *custom = [[TWImmortalSettings stringForKey:kTICustomProxyAddress defaultValue:@""] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-            cell.detailTextLabel.text = custom.length > 0 ? custom : @"Not set (tap to configure)";
+            cell.textLabel.text = @"Custom HTTP Proxy";
+            cell.detailTextLabel.text = @"Fallback HTTP/HTTPS proxy for stream manifests";
+            cell.accessoryView = [self createSwitchWithKey:kTIUseCustomProxy defaultValue:NO];
         } else if (indexPath.row == 4) {
             cell.selectionStyle = UITableViewCellSelectionStyleDefault;
-            cell.textLabel.text = self.testingProxy ? @"Testing Active Proxy..." : @"Test Active Proxy / DoH";
+            cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+            cell.textLabel.text = @"Custom Proxy Endpoints";
+            NSArray<NSString *> *proxies = [TWImmortalSettings effectiveProxyAddresses];
+            if (proxies.count > 1) {
+                cell.detailTextLabel.text = [NSString stringWithFormat:@"%lu proxies configured", (unsigned long)proxies.count];
+            } else if (proxies.count == 1) {
+                cell.detailTextLabel.text = proxies.firstObject;
+            } else {
+                cell.detailTextLabel.text = @"Not set (tap to configure)";
+            }
+        } else if (indexPath.row == 5) {
+            cell.selectionStyle = UITableViewCellSelectionStyleDefault;
+            cell.textLabel.text = self.testingProxy ? @"Testing Active Routes..." : @"Test Active Proxy / DoH";
             cell.textLabel.textColor = TI_colorPurple();
-            cell.detailTextLabel.text = @"Verify connectivity and latency to usher.ttvnw.net";
+            cell.detailTextLabel.text = @"Verify connectivity of all configured DoH and proxy routes";
         }
     } else if (indexPath.section == 6) {
         if (indexPath.row == 0) {
@@ -537,9 +773,9 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
         [self promptSleepTimer];
     } else if (indexPath.section == 5 && indexPath.row == 1) {
         [self promptControlDURL];
-    } else if (indexPath.section == 5 && indexPath.row == 3) {
-        [self promptCustomProxy];
     } else if (indexPath.section == 5 && indexPath.row == 4) {
+        [self promptCustomProxy];
+    } else if (indexPath.section == 5 && indexPath.row == 5) {
         [self testActiveProxyRow];
     } else if (indexPath.section == 6 && indexPath.row == 1) {
         [self shareDebugLogFromIndexPath:indexPath];
@@ -582,60 +818,25 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
 }
 
 - (void)promptControlDURL {
-    NSString *current = [TWImmortalSettings effectiveControlDURL];
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Control D DoH URL"
-                                                                   message:@"Enter your Control D DNS-over-HTTPS endpoint URL (route Twitch through an ad-free region like Bulgaria). Leave blank to clear:"
-                                                            preferredStyle:UIAlertControllerStyleAlert];
-    [alert addTextFieldWithConfigurationHandler:^(UITextField * _Nonnull textField) {
-        textField.text = current;
-        textField.placeholder = @"https://dns.controld.com/your-id";
-        textField.clearButtonMode = UITextFieldViewModeWhileEditing;
-    }];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Save" style:UIAlertActionStyleDefault handler:^(UIAlertAction * _Nonnull action) {
-        NSString *raw = alert.textFields.firstObject.text ?: @"";
-        NSString *normalized = TI_normalizeControlDURL(raw);
-        if (normalized == nil) {
-            UIAlertController *err = [UIAlertController alertControllerWithTitle:@"Invalid Control D URL"
-                                                                         message:@"Enter a valid DoH URL such as https://dns.controld.com/your-id"
-                                                                  preferredStyle:UIAlertControllerStyleAlert];
-            [err addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
-            [self presentViewController:err animated:YES completion:nil];
-            return;
-        }
-        [TWImmortalSettings setString:normalized forKey:kTIControlDURL];
-        [TWImmortalSettings setBool:(normalized.length > 0) forKey:kTIUseControlD];
-        [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:5] withRowAnimation:UITableViewRowAnimationAutomatic];
-    }]];
-    [self presentViewController:alert animated:YES completion:nil];
+    TIControlDEndpointsViewController *vc = [[TIControlDEndpointsViewController alloc] init];
+    __weak typeof(self) weakSelf = self;
+    vc.onSaved = ^{
+        [weakSelf.tableView reloadSections:[NSIndexSet indexSetWithIndex:5] withRowAnimation:UITableViewRowAnimationAutomatic];
+    };
+    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:vc];
+    nav.modalPresentationStyle = UIModalPresentationPageSheet;
+    [self presentViewController:nav animated:YES completion:nil];
 }
 
 - (void)promptCustomProxy {
-    NSString *current = [TWImmortalSettings stringForKey:kTICustomProxyAddress defaultValue:@""];
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Custom Proxy Address"
-                                                                   message:@"Enter an HTTP/HTTPS proxy in host:port or user:pass@host:port format (try an ad-free Twitch region like Bulgaria). Leave blank to clear:"
-                                                            preferredStyle:UIAlertControllerStyleAlert];
-    [alert addTextFieldWithConfigurationHandler:^(UITextField * _Nonnull textField) {
-        textField.text = current;
-        textField.placeholder = @"e.g. proxy.example.com:8888";
-        textField.clearButtonMode = UITextFieldViewModeWhileEditing;
-    }];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Save" style:UIAlertActionStyleDefault handler:^(UIAlertAction * _Nonnull action) {
-        NSString *newAddr = [alert.textFields.firstObject.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-        if (newAddr.length > 0 && !TI_isValidProxyAddress(newAddr)) {
-            UIAlertController *err = [UIAlertController alertControllerWithTitle:@"Invalid Proxy Address"
-                                                                         message:@"Enter host:port or user:pass@host:port (for example proxy.example.com:8888)."
-                                                                  preferredStyle:UIAlertControllerStyleAlert];
-            [err addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
-            [self presentViewController:err animated:YES completion:nil];
-            return;
-        }
-        [TWImmortalSettings setString:(newAddr ?: @"") forKey:kTICustomProxyAddress];
-        [TWImmortalSettings setBool:(newAddr.length > 0) forKey:kTIUseCustomProxy];
-        [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:5] withRowAnimation:UITableViewRowAnimationAutomatic];
-    }]];
-    [self presentViewController:alert animated:YES completion:nil];
+    TIHTTPProxiesViewController *vc = [[TIHTTPProxiesViewController alloc] init];
+    __weak typeof(self) weakSelf = self;
+    vc.onSaved = ^{
+        [weakSelf.tableView reloadSections:[NSIndexSet indexSetWithIndex:5] withRowAnimation:UITableViewRowAnimationAutomatic];
+    };
+    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:vc];
+    nav.modalPresentationStyle = UIModalPresentationPageSheet;
+    [self presentViewController:nav animated:YES completion:nil];
 }
 
 - (void)testActiveProxyRow {

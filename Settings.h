@@ -1,6 +1,6 @@
 #import <UIKit/UIKit.h>
 
-#define TI_VERSION                  @"2027-HOHO"
+#define TI_VERSION                  @"2027-HOHO.3"
 #define TI_GITHUB_URL               @"https://github.com/teebee1337/TWImmortal"
 #define TI_SUPPORT_URL              @"https://buymeacoffee.com/turkbro"
 
@@ -44,7 +44,9 @@
 #define kTIDebugLogging             @"kTIDebugLogging"             // Enable capped file debug logging (default: NO)
 #define kTILastCustomSleepMins      @"kTILastCustomSleepMins"      // Last custom sleep timer minutes
 #define kTIUseControlD              @"kTIUseControlD"              // Prioritize Control D DoH before HTTP proxy (default: NO)
-#define kTIControlDURL              @"kTIControlDURL"              // Control D DoH endpoint URL
+#define kTIControlDURL              @"kTIControlDURL"              // Control D DoH endpoint URL (or multiple comma/newline separated)
+#define kTIControlDRacing           @"kTIControlDRacing"           // Race multiple Control D endpoints for clean ad-free stream (default: YES)
+#define kTIStripAdSegments          @"kTIStripAdSegments"          // Inspect variant manifests and strip stitched ads (default: YES)
 #define kTICustomProxyAddress       @"kTICustomProxyAddress"       // Custom proxy address
 #define kTIUseCustomProxy           @"kTIUseCustomProxy"           // Toggle for custom proxy
 
@@ -60,7 +62,9 @@ void TI_showToast(NSString *message);
 NSString *TI_debugLogPath(void);
 void TI_writeDebugLog(NSString *tag, NSString *msg);
 BOOL TI_isValidProxyAddress(NSString *address);
+NSArray<NSString *> *TI_parseProxyAddresses(NSString *rawAddresses);
 NSString *TI_normalizeControlDURL(NSString *rawURL);
+NSArray<NSString *> *TI_parseControlDURLs(NSString *rawURLs);
 void TI_testActiveProxy(void (^completion)(BOOL ok, NSString *summary));
 
 UIColor *TI_colorBackground(void);
@@ -79,7 +83,9 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar);
 + (NSString *)stringForKey:(NSString *)key defaultValue:(NSString *)defaultValue;
 + (void)setString:(NSString *)value forKey:(NSString *)key;
 + (NSString *)effectiveProxyAddress;
++ (NSArray<NSString *> *)effectiveProxyAddresses;
 + (NSString *)effectiveControlDURL;
++ (NSArray<NSString *> *)effectiveControlDURLs;
 @end
 
 @interface TWImmortalSettingsViewController : UITableViewController

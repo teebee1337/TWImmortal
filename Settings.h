@@ -1,6 +1,6 @@
 #import <UIKit/UIKit.h>
 
-#define TI_VERSION                  @"2027-HOHO.7"
+#define TI_VERSION                  @"2027.1.5"
 #define TI_GITHUB_URL               @"https://github.com/teebee1337/TWImmortal"
 #define TI_SUPPORT_URL              @"https://buymeacoffee.com/turkbro"
 

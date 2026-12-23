@@ -1,6 +1,6 @@
 Package: com.turkbro.twimmortal
 Name: TWImmortal
-Version: 2027-HOHO.6
+Version: 2027-HOHO.7
 Architecture: iphoneos-arm
 Description: All-in-one adblock, auto drops & points, chat & player declutter, slider sleep timer, PiP control, and QoL suite for Twitch on rootless & rootful iOS 15+ (Dopamine, palera1n, NathanLR)
 Maintainer: turkbro

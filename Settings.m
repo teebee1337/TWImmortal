@@ -1,4 +1,5 @@
 #import "Settings.h"
+#import "TWImmortalIconData.h"
 #import <AudioToolbox/AudioToolbox.h>
 #import <objc/runtime.h>
 
@@ -30,10 +31,18 @@
     [[self defaults] synchronize];
 }
 
++ (NSString *)savedProxyAddress {
+    NSString *custom = [[self stringForKey:kTICustomProxyAddress defaultValue:@""] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    return custom.length > 0 ? custom : @"";
+}
+
++ (NSArray<NSString *> *)savedProxyAddresses {
+    return TI_parseProxyAddresses([self savedProxyAddress]);
+}
+
 + (NSString *)effectiveProxyAddress {
     if ([self boolForKey:kTIUseCustomProxy defaultValue:NO]) {
-        NSString *custom = [[self stringForKey:kTICustomProxyAddress defaultValue:@""] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-        if (custom.length > 0) return custom;
+        return [self savedProxyAddress];
     }
     return @"";
 }
@@ -213,11 +222,26 @@ NSArray<NSString *> *TI_parseProxyAddresses(NSString *rawAddresses) {
     [self dismissViewControllerAnimated:YES completion:nil];
 }
 
+- (void)commitEndpoints:(NSArray<NSString *> *)parsed {
+    NSString *stored = [parsed componentsJoinedByString:@"\n"];
+    [TWImmortalSettings setString:stored forKey:kTIControlDURL];
+    [TWImmortalSettings setBool:(parsed.count > 0) forKey:kTIUseControlD];
+    if (self.onSaved) self.onSaved();
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
 - (void)saveTapped {
     [self.view endEditing:YES];
     NSString *raw = self.textView.text ?: @"";
+    NSCharacterSet *delims = [NSCharacterSet characterSetWithCharactersInString:@",;\n\r\t"];
+    NSUInteger nonEmptyCount = 0;
+    for (NSString *t in [raw componentsSeparatedByCharactersInSet:delims]) {
+        if ([t stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]].length > 0) {
+            nonEmptyCount++;
+        }
+    }
     NSArray<NSString *> *parsed = TI_parseControlDURLs(raw);
-    if (raw.length > 0 && parsed.count == 0) {
+    if (nonEmptyCount > 0 && parsed.count == 0) {
         UIAlertController *err = [UIAlertController alertControllerWithTitle:@"Invalid Endpoints"
                                                                      message:@"Please enter valid DoH URLs such as https://dns.controld.com/your-id"
                                                               preferredStyle:UIAlertControllerStyleAlert];
@@ -225,11 +249,22 @@ NSArray<NSString *> *TI_parseProxyAddresses(NSString *rawAddresses) {
         [self presentViewController:err animated:YES completion:nil];
         return;
     }
-    NSString *stored = [parsed componentsJoinedByString:@"\n"];
-    [TWImmortalSettings setString:stored forKey:kTIControlDURL];
-    [TWImmortalSettings setBool:(parsed.count > 0) forKey:kTIUseControlD];
-    if (self.onSaved) self.onSaved();
-    [self dismissViewControllerAnimated:YES completion:nil];
+    if (parsed.count < nonEmptyCount) {
+        NSUInteger skipped = nonEmptyCount - parsed.count;
+        NSString *msg = [NSString stringWithFormat:@"%lu line%@ could not be parsed as a valid DoH URL. Save the %lu valid endpoint%@ or go back to edit?",
+                         (unsigned long)skipped, skipped == 1 ? @"" : @"s",
+                         (unsigned long)parsed.count, parsed.count == 1 ? @"" : @"s"];
+        UIAlertController *warn = [UIAlertController alertControllerWithTitle:@"Some Endpoints Invalid"
+                                                                      message:msg
+                                                               preferredStyle:UIAlertControllerStyleAlert];
+        [warn addAction:[UIAlertAction actionWithTitle:@"Edit" style:UIAlertActionStyleCancel handler:nil]];
+        [warn addAction:[UIAlertAction actionWithTitle:@"Save Valid Only" style:UIAlertActionStyleDefault handler:^(UIAlertAction * _Nonnull action) {
+            [self commitEndpoints:parsed];
+        }]];
+        [self presentViewController:warn animated:YES completion:nil];
+        return;
+    }
+    [self commitEndpoints:parsed];
 }
 
 @end
@@ -274,7 +309,7 @@ NSArray<NSString *> *TI_parseProxyAddresses(NSString *rawAddresses) {
     self.textView.autocorrectionType = UITextAutocorrectionTypeNo;
     self.textView.textContainerInset = UIEdgeInsetsMake(12, 12, 12, 12);
 
-    NSArray<NSString *> *proxies = [TWImmortalSettings effectiveProxyAddresses];
+    NSArray<NSString *> *proxies = [TWImmortalSettings savedProxyAddresses];
     if (proxies.count > 0) {
         self.textView.text = [proxies componentsJoinedByString:@"\n"];
     } else {
@@ -301,11 +336,26 @@ NSArray<NSString *> *TI_parseProxyAddresses(NSString *rawAddresses) {
     [self dismissViewControllerAnimated:YES completion:nil];
 }
 
+- (void)commitProxies:(NSArray<NSString *> *)parsed {
+    NSString *stored = [parsed componentsJoinedByString:@"\n"];
+    [TWImmortalSettings setString:stored forKey:kTICustomProxyAddress];
+    [TWImmortalSettings setBool:(parsed.count > 0) forKey:kTIUseCustomProxy];
+    if (self.onSaved) self.onSaved();
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
 - (void)saveTapped {
     [self.view endEditing:YES];
     NSString *raw = self.textView.text ?: @"";
+    NSCharacterSet *delims = [NSCharacterSet characterSetWithCharactersInString:@",;\n\r\t"];
+    NSUInteger nonEmptyCount = 0;
+    for (NSString *t in [raw componentsSeparatedByCharactersInSet:delims]) {
+        if ([t stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]].length > 0) {
+            nonEmptyCount++;
+        }
+    }
     NSArray<NSString *> *parsed = TI_parseProxyAddresses(raw);
-    if (raw.length > 0 && parsed.count == 0) {
+    if (nonEmptyCount > 0 && parsed.count == 0) {
         UIAlertController *err = [UIAlertController alertControllerWithTitle:@"Invalid Proxy Address"
                                                                      message:@"Please enter valid proxies in host:port or user:pass@host:port format."
                                                               preferredStyle:UIAlertControllerStyleAlert];
@@ -313,11 +363,22 @@ NSArray<NSString *> *TI_parseProxyAddresses(NSString *rawAddresses) {
         [self presentViewController:err animated:YES completion:nil];
         return;
     }
-    NSString *stored = [parsed componentsJoinedByString:@"\n"];
-    [TWImmortalSettings setString:stored forKey:kTICustomProxyAddress];
-    [TWImmortalSettings setBool:(parsed.count > 0) forKey:kTIUseCustomProxy];
-    if (self.onSaved) self.onSaved();
-    [self dismissViewControllerAnimated:YES completion:nil];
+    if (parsed.count < nonEmptyCount) {
+        NSUInteger skipped = nonEmptyCount - parsed.count;
+        NSString *msg = [NSString stringWithFormat:@"%lu line%@ could not be parsed as a valid proxy. Save the %lu valid prox%@ or go back to edit?",
+                         (unsigned long)skipped, skipped == 1 ? @"" : @"s",
+                         (unsigned long)parsed.count, parsed.count == 1 ? @"y" : @"ies"];
+        UIAlertController *warn = [UIAlertController alertControllerWithTitle:@"Some Proxies Invalid"
+                                                                      message:msg
+                                                               preferredStyle:UIAlertControllerStyleAlert];
+        [warn addAction:[UIAlertAction actionWithTitle:@"Edit" style:UIAlertActionStyleCancel handler:nil]];
+        [warn addAction:[UIAlertAction actionWithTitle:@"Save Valid Only" style:UIAlertActionStyleDefault handler:^(UIAlertAction * _Nonnull action) {
+            [self commitProxies:parsed];
+        }]];
+        [self presentViewController:warn animated:YES completion:nil];
+        return;
+    }
+    [self commitProxies:parsed];
 }
 
 @end
@@ -410,6 +471,53 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
     self.tableView.backgroundColor = TI_colorBackground();
     self.tableView.separatorColor = TI_colorSeparator();
     TI_applyCharcoalNavBar(self.navigationController.navigationBar);
+
+    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 112.0)];
+    header.backgroundColor = [UIColor clearColor];
+
+    UIImageView *iconView = [[UIImageView alloc] init];
+    NSData *iconData = [NSData dataWithBytesNoCopy:(void *)kTWImmortalIconPNG length:kTWImmortalIconPNGLength freeWhenDone:NO];
+    iconView.image = [UIImage imageWithData:iconData scale:[UIScreen mainScreen].scale];
+    iconView.contentMode = UIViewContentModeScaleAspectFill;
+    iconView.layer.cornerRadius = 15.0;
+    iconView.layer.masksToBounds = YES;
+    iconView.layer.borderWidth = 0.5;
+    iconView.layer.borderColor = TI_colorSeparator().CGColor;
+    iconView.translatesAutoresizingMaskIntoConstraints = NO;
+
+    UILabel *titleLbl = [[UILabel alloc] init];
+    titleLbl.text = @"TWImmortal";
+    titleLbl.font = [UIFont systemFontOfSize:20.0 weight:UIFontWeightBold];
+    titleLbl.textColor = TI_colorTextPrimary();
+    titleLbl.translatesAutoresizingMaskIntoConstraints = NO;
+
+    UILabel *subLbl = [[UILabel alloc] init];
+    subLbl.text = [NSString stringWithFormat:@"v%@ · Ad-block, drops & player suite", TI_VERSION];
+    subLbl.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightRegular];
+    subLbl.textColor = TI_colorTextSecondary();
+    subLbl.numberOfLines = 2;
+    subLbl.translatesAutoresizingMaskIntoConstraints = NO;
+
+    UIStackView *textStack = [[UIStackView alloc] initWithArrangedSubviews:@[titleLbl, subLbl]];
+    textStack.axis = UILayoutConstraintAxisVertical;
+    textStack.spacing = 3.0;
+    textStack.translatesAutoresizingMaskIntoConstraints = NO;
+
+    UIStackView *rowStack = [[UIStackView alloc] initWithArrangedSubviews:@[iconView, textStack]];
+    rowStack.axis = UILayoutConstraintAxisHorizontal;
+    rowStack.alignment = UIStackViewAlignmentCenter;
+    rowStack.spacing = 14.0;
+    rowStack.translatesAutoresizingMaskIntoConstraints = NO;
+    [header addSubview:rowStack];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [iconView.widthAnchor constraintEqualToConstant:60.0],
+        [iconView.heightAnchor constraintEqualToConstant:60.0],
+        [rowStack.leadingAnchor constraintEqualToAnchor:header.leadingAnchor constant:20.0],
+        [rowStack.trailingAnchor constraintEqualToAnchor:header.trailingAnchor constant:-20.0],
+        [rowStack.centerYAnchor constraintEqualToAnchor:header.centerYAnchor constant:4.0]
+    ]];
+    self.tableView.tableHeaderView = header;
     
     // Add close button if modal
     if (self.navigationController.viewControllers.firstObject == self) {
@@ -455,7 +563,13 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
         case 3: return @"Eliminates short-form video feeds (reels, shorts, clips), stories tray, promos, and optional Recommended/Offline Following sections.";
         case 4: return @"Blocks feed/headliner ads, client VAST overlays, update popups and Turbo upsells. Configure Control D DoH or an HTTP proxy below to block live stream video ads.";
         case 5: return @"Manifest-only routing (never touches login, chat or video chunks). Set your own HTTP/HTTPS proxy or Control D DoH endpoint routed through an ad-free Twitch region such as Bulgaria.";
+#ifdef TWIMMORTAL_JAILED
+        case 6: return [NSString stringWithFormat:@"TWImmortal v%@ for iOS 15+ (Jailed / TrollStore).", TI_VERSION];
+#elif defined(TWIMMORTAL_ROOTFUL)
+        case 6: return [NSString stringWithFormat:@"TWImmortal v%@ for iOS 15+ (Rootful).", TI_VERSION];
+#else
         case 6: return [NSString stringWithFormat:@"TWImmortal v%@ for iOS 15+ (Rootless).", TI_VERSION];
+#endif
         default: return nil;
     }
 }
@@ -501,6 +615,9 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:CellIdentifier];
     if (!cell) {
         cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:CellIdentifier];
+        UIView *selBg = [[UIView alloc] init];
+        selBg.backgroundColor = TI_colorControl();
+        cell.selectedBackgroundView = selBg;
     }
     cell.accessoryView = nil;
     cell.accessoryType = UITableViewCellAccessoryNone;
@@ -509,9 +626,6 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
     cell.backgroundColor = TI_colorSurface();
     cell.textLabel.textColor = TI_colorTextPrimary();
     cell.detailTextLabel.textColor = TI_colorTextSecondary();
-    UIView *selBg = [[UIView alloc] init];
-    selBg.backgroundColor = TI_colorControl();
-    cell.selectedBackgroundView = selBg;
     cell.selectionStyle = UITableViewCellSelectionStyleNone;
 
     if (indexPath.section == 0) {
@@ -582,11 +696,20 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
                 }
                 break;
             }
-            case 1:
+            case 1: {
                 cell.textLabel.text = @"Lock Screen on Sleep Timer";
+#ifdef TWIMMORTAL_JAILED
+                cell.detailTextLabel.text = @"Unavailable on jailed devices (requires SpringBoard)";
+                UISwitch *sw = [self createSwitchWithKey:kTISleepLockScreen defaultValue:NO];
+                sw.on = NO;
+                sw.enabled = NO;
+                cell.accessoryView = sw;
+#else
                 cell.detailTextLabel.text = @"Lock device screen when sleep timer expires";
                 cell.accessoryView = [self createSwitchWithKey:kTISleepLockScreen defaultValue:YES];
+#endif
                 break;
+            }
             case 2:
                 cell.textLabel.text = @"Stop Timer if Stream Ends";
                 cell.detailTextLabel.text = @"Trigger sleep shutdown if stream goes offline while timer is active";
@@ -716,7 +839,7 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
             cell.selectionStyle = UITableViewCellSelectionStyleDefault;
             cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
             cell.textLabel.text = @"Custom Proxy Endpoints";
-            NSArray<NSString *> *proxies = [TWImmortalSettings effectiveProxyAddresses];
+            NSArray<NSString *> *proxies = [TWImmortalSettings savedProxyAddresses];
             if (proxies.count > 1) {
                 cell.detailTextLabel.text = [NSString stringWithFormat:@"%lu proxies configured", (unsigned long)proxies.count];
             } else if (proxies.count == 1) {
@@ -760,7 +883,13 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
             cell.detailTextLabel.text = [NSString stringWithFormat:@"%@ (Release)", TI_VERSION];
         } else if (indexPath.row == 6) {
             cell.textLabel.text = @"Platform";
+#ifdef TWIMMORTAL_JAILED
+            cell.detailTextLabel.text = @"iOS 15.0+ (Jailed / TrollStore)";
+#elif defined(TWIMMORTAL_ROOTFUL)
+            cell.detailTextLabel.text = @"iOS 15.0+ (Rootful)";
+#else
             cell.detailTextLabel.text = @"iOS 15.0+ (Rootless)";
+#endif
         }
     }
 
@@ -842,7 +971,7 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
 - (void)testActiveProxyRow {
     if (self.testingProxy) return;
     self.testingProxy = YES;
-    NSIndexPath *testRow = [NSIndexPath indexPathForRow:4 inSection:5];
+    NSIndexPath *testRow = [NSIndexPath indexPathForRow:5 inSection:5];
     [self.tableView reloadRowsAtIndexPaths:@[testRow] withRowAnimation:UITableViewRowAnimationNone];
     __weak typeof(self) weakSelf = self;
     TI_testActiveProxy(^(BOOL ok, NSString *summary) {
@@ -1046,14 +1175,17 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
     togglesCard.backgroundColor = TI_colorSurface();
     togglesCard.layer.cornerRadius = 12.0;
 
+    UIView *row2 = [self toggleRowWithTitle:@"Stop If Stream Ends Early" key:kTISleepStopOnStreamEnd defaultValue:YES];
+#ifdef TWIMMORTAL_JAILED
+    UIStackView *togglesStack = [[UIStackView alloc] initWithArrangedSubviews:@[row2]];
+#else
     UIView *row1 = [self toggleRowWithTitle:@"Lock Screen When Timer Ends" key:kTISleepLockScreen defaultValue:YES];
     UIView *sep = [[UIView alloc] init];
     sep.backgroundColor = TI_colorSeparator();
     sep.translatesAutoresizingMaskIntoConstraints = NO;
     [sep.heightAnchor constraintEqualToConstant:0.5].active = YES;
-    UIView *row2 = [self toggleRowWithTitle:@"Stop If Stream Ends Early" key:kTISleepStopOnStreamEnd defaultValue:YES];
-
     UIStackView *togglesStack = [[UIStackView alloc] initWithArrangedSubviews:@[row1, sep, row2]];
+#endif
     togglesStack.axis = UILayoutConstraintAxisVertical;
     togglesStack.translatesAutoresizingMaskIntoConstraints = NO;
     [togglesCard addSubview:togglesStack];
@@ -1148,9 +1280,13 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar) {
     }
 
     NSDate *endDate = [NSDate dateWithTimeIntervalSinceNow:(NSTimeInterval)(mins * 60)];
-    NSDateFormatter *fmt = [[NSDateFormatter alloc] init];
-    fmt.timeStyle = NSDateFormatterShortStyle;
-    fmt.dateStyle = NSDateFormatterNoStyle;
+    static NSDateFormatter *fmt = nil;
+    static dispatch_once_t fmtOnce;
+    dispatch_once(&fmtOnce, ^{
+        fmt = [[NSDateFormatter alloc] init];
+        fmt.timeStyle = NSDateFormatterShortStyle;
+        fmt.dateStyle = NSDateFormatterNoStyle;
+    });
     self.endTimeLabel.text = [NSString stringWithFormat:@"Stops at %@", [fmt stringFromDate:endDate]];
 
     self.slider.value = (float)MIN(180, MAX(5, mins));
@@ -1240,8 +1376,4 @@ void TI_presentSleepTimerSheetFromViewController(UIViewController *presenter, vo
         }
     }
     [presenter presentViewController:nav animated:YES completion:nil];
-}
-
-void TI_promptCustomSleepTimerFromViewController(UIViewController *presenter, void (^onUpdated)(void)) {
-    TI_presentSleepTimerSheetFromViewController(presenter, onUpdated);
 }

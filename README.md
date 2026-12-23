@@ -1,6 +1,6 @@
 # TWImmortal
 
-Keep older Twitch versions alive on rootless iOS 15+ (`arm64` / `arm64e`, ElleKit) and jailed TrollStore devices by blocking forced app update and deprecation popups, plus ad-blocking, auto drops/channel points, chat and player declutter, slider sleep timer, PiP control and QoL tweaks.
+Keep older Twitch versions alive on rootless and rootful iOS 15+ (`arm64` / `arm64e`) and jailed TrollStore devices by blocking forced app update and deprecation popups, plus ad-blocking, auto drops/channel points, chat and player declutter, slider sleep timer, PiP control and QoL tweaks.
 
 <p align="center">
   <a href="https://buymeacoffee.com/turkbro">
@@ -35,23 +35,27 @@ Keep older Twitch versions alive on rootless iOS 15+ (`arm64` / `arm64e`, ElleKi
 
 ## Requirements
 
-- **Jailbroken (Rootless):** iOS 15.0+ (`arm64` / `arm64e`) with ElleKit, such as Dopamine (iOS 15.0 to 16.6.1 / 17.x on supported devices), palera1n rootless or NathanLR (iOS 17.0)
+- **Jailbroken (Rootless & Rootful):** iOS 15.0+ (`arm64` / `arm64e`) with ElleKit / Substitute / Substrate, such as Dopamine (iOS 15.0 to 16.6.1 / 17.x on supported devices), palera1n (rootless or rootful) or NathanLR (iOS 17.0)
 - **Jailed (TrollStore):** iOS 15.0 to 16.6.1, 16.7 RC or 17.0 via **TrollFools** (inject into the installed Twitch app) or `cyan` (inject into a decrypted IPA)
 - Twitch iOS app (tested on iOS 15.1.1 with Twitch `19.4`)
 
 ## Installation
 
-Grab the prebuilt `.deb` (rootless jailbreak) or standalone `TWImmortal_TrollStore.dylib` (jailed TrollStore) from [GitHub Releases](https://github.com/teebee1337/TWImmortal/releases):
+Add the APT repo in Sileo or Zebra for automatic updates, or grab the prebuilt `.deb` (rootless jailbreak) / standalone `TWImmortal_TrollStore.dylib` (jailed TrollStore) from [GitHub Releases](https://github.com/teebee1337/TWImmortal/releases):
 
-- **Rootless Jailbreak:** Install the `.deb` via Sileo, Zebra or `dpkg -i` over SSH, then respring (`sbreload`) so SpringBoard loads `TWImmortalSB.dylib` for sleep-timer screen locking.
+- **APT Repo (Rootless Jailbreak):** Add `https://teebee1337.github.io/` ([open repo page](https://teebee1337.github.io/) for one-tap **Add to Sileo / Zebra** buttons) and install **TWImmortal**, then respring (`sbreload`) so SpringBoard loads `TWImmortalSB.dylib` for sleep-timer screen locking.
+- **Manual `.deb`:** Install the `.deb` via Sileo, Zebra or `dpkg -i` over SSH, then respring (`sbreload`).
 - **Jailed (TrollFools / TrollStore):** Open **TrollFools**, select **Twitch**, tap **Inject** and pick `TWImmortal_TrollStore.dylib`. (Alternatively inject `TWImmortal_TrollStore.dylib` into a decrypted Twitch IPA with `cyan` and install via TrollStore.) Note: on jailed devices, `Lock Screen on Sleep Timer` is unavailable since it requires SpringBoard injection; all other features work identically.
 
 ## Building
 
-Requires [Theos](https://theos.dev/) configured for rootless (`THEOS_PACKAGE_SCHEME = rootless`):
+Requires [Theos](https://theos.dev/):
 
 ```bash
+# Rootless (iphoneos-arm64):
 make clean package FINALPACKAGE=1
-# Or for the standalone TrollStore / jailed dylib:
+# Rootful (iphoneos-arm):
+make clean package ROOTFUL=1 FINALPACKAGE=1
+# Standalone TrollStore / jailed dylib:
 ./build_standalone.sh
 ```

@@ -64,9 +64,6 @@ static void ti_log(NSString *format, ...) {
 + (BOOL)isEnabled;
 @end
 
-@interface _TtC6Twitch36FeaturedClipsCoverCollectionViewCell : UICollectionViewCell
-@end
-
 @interface _TtC6Twitch18ClipsFeedEmptyView : UIView
 @end
 
@@ -77,12 +74,6 @@ static void ti_log(NSString *format, ...) {
 @end
 
 @interface StoryCreatorBannerView : UIView
-@end
-
-@interface RCTViewComponentView : UIView
-@end
-
-@interface RCTWebSocketModule : NSObject
 @end
 
 @interface TWChatController : NSObject
@@ -449,13 +440,8 @@ void TI_testActiveProxy(void (^completion)(BOOL ok, NSString *summary)) {
                 authDelegate = [[TIProxyAuthDelegate alloc] init];
                 authDelegate.username = user;
                 authDelegate.password = pass ?: @"";
-                NSString *creds = [NSString stringWithFormat:@"%@:%@", user, pass ?: @""];
-                NSString *b64 = [[creds dataUsingEncoding:NSUTF8StringEncoding] base64EncodedStringWithOptions:0];
-                if (b64.length > 0) {
-                    config.HTTPAdditionalHeaders = @{
-                        @"Proxy-Authorization": [@"Basic " stringByAppendingString:b64]
-                    };
-                }
+                // Proxy credentials are supplied only in the proxy authentication challenge,
+                // never as a general session header that could reach the origin server.
             }
 
             NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://usher.ttvnw.net/"]];
@@ -658,51 +644,188 @@ static BOOL ti_manifestHasAdMarkers(NSData *data) {
            [text containsString:@"twitch:stitched"];
 }
 
-static NSData *ti_stripAdSegmentsFromManifest(NSData *data) {
-    if (!data.length || ![TWImmortalSettings boolForKey:kTIStripAdSegments defaultValue:YES]) {
-        return data;
-    }
+static BOOL ti_isAdExtInfLine(NSString *trimmed) {
+    NSRange comma = [trimmed rangeOfString:@","];
+    if (comma.location == NSNotFound || comma.location + 1 >= trimmed.length) return NO;
+    NSString *title = [[trimmed substringFromIndex:comma.location + 1] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+    if (!title.length || [title isEqualToString:@"live"]) return NO;
+    NSString *low = title.lowercaseString;
+    return [low containsString:@"amazon"] ||
+           [low containsString:@"stitched"] ||
+           [low containsString:@"|"] ||
+           [low hasPrefix:@"ad"];
+}
+
+static NSString *ti_resolveMediaURI(NSString *trimmedURI, NSURL *baseURL) {
+    if (!trimmedURI.length || !baseURL) return trimmedURI;
+    if ([trimmedURI hasPrefix:@"https://"] || [trimmedURI hasPrefix:@"http://"]) return trimmedURI;
+    NSURL *resolved = [NSURL URLWithString:trimmedURI relativeToURL:baseURL];
+    return resolved.absoluteString ?: trimmedURI;
+}
+
+static NSData *ti_stripAdSegmentsFromManifest(NSData *data, NSURL *baseURL) {
+    if (!data.length) return data;
+    BOOL stripAds = [TWImmortalSettings boolForKey:kTIStripAdSegments defaultValue:YES];
     NSString *text = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
-    if (!text.length || (![text containsString:@"stitched"] && ![text containsString:@"EXT-X-DATERANGE"])) {
-        return data;
-    }
+    if (!text.length) return data;
 
     NSArray<NSString *> *lines = [text componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]];
-    NSMutableArray<NSString *> *keptLines = [NSMutableArray arrayWithCapacity:lines.count];
-    BOOL inAdBlock = NO;
+    NSMutableArray<NSString *> *outLines = [NSMutableArray arrayWithCapacity:lines.count];
+    NSMutableArray<NSString *> *pendingMeta = [NSMutableArray array];
+    BOOL inStitchedRange = NO;
+    BOOL pendingAdExtInf = NO;
+    NSUInteger keptSegments = 0;
+    NSUInteger strippedSegments = 0;
+    BOOL rewroteRelativeURI = NO;
 
     for (NSUInteger i = 0; i < lines.count; i++) {
         NSString *line = lines[i];
         NSString *trimmed = [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+        if (!trimmed.length) continue;
 
-        // Detect ad range tags or SCTE-35 markers
-        if ([trimmed hasPrefix:@"#EXT-X-DATERANGE:"] && ([trimmed containsString:@"stitched"] || [trimmed containsString:@"ad"])) {
-            continue; // strip ad tag
-        }
-        if ([trimmed hasPrefix:@"#EXT-X-TWITCH-PREVIEW"] || [trimmed containsString:@"twitch-stitched-ad"]) {
-            inAdBlock = YES;
+        if ([trimmed hasPrefix:@"#EXT-X-DATERANGE:"]) {
+            BOOL isAdRange = [trimmed containsString:@"stitched-ad"] ||
+                             [trimmed containsString:@"twitch-stitched-ad"] ||
+                             [trimmed containsString:@"X-TV-TWITCH-AD"];
+            if (stripAds && isAdRange) {
+                inStitchedRange = YES;
+                continue;
+            }
+            [outLines addObject:line];
             continue;
         }
 
-        // Detect segment URIs
-        if (![trimmed hasPrefix:@"#"] && trimmed.length > 0) {
-            if ([trimmed containsString:@"stitched-ad"] || [trimmed containsString:@"/ad/"] || inAdBlock) {
-                inAdBlock = NO;
-                continue; // drop this ad segment
+        if ([trimmed hasPrefix:@"#EXT-X-DISCONTINUITY"]) {
+            inStitchedRange = NO;
+            pendingAdExtInf = NO;
+            [pendingMeta removeAllObjects];
+            [outLines addObject:line];
+            continue;
+        }
+
+        if (stripAds && ([trimmed hasPrefix:@"#EXT-X-TWITCH-PREVIEW"] || [trimmed containsString:@"twitch-stitched-ad"])) {
+            inStitchedRange = YES;
+            continue;
+        }
+
+        if ([trimmed hasPrefix:@"#EXT-X-PROGRAM-DATE-TIME:"]) {
+            [pendingMeta addObject:line];
+            continue;
+        }
+
+        if ([trimmed hasPrefix:@"#EXTINF:"]) {
+            pendingAdExtInf = stripAds && ti_isAdExtInfLine(trimmed);
+            if ([trimmed containsString:@",live"]) {
+                inStitchedRange = NO;
+                pendingAdExtInf = NO;
             }
+            [pendingMeta addObject:line];
+            continue;
         }
 
-        if ([trimmed hasPrefix:@"#EXTINF:"] && (inAdBlock || [trimmed containsString:@"ad"])) {
-            continue; // drop the EXTINF metadata for the ad segment
+        if (![trimmed hasPrefix:@"#"]) {
+            BOOL isAdURI = stripAds && (pendingAdExtInf || inStitchedRange ||
+                                        [trimmed containsString:@"stitched-ad"] ||
+                                        [trimmed containsString:@"/ad/"]);
+            if (isAdURI) {
+                strippedSegments++;
+                [pendingMeta removeAllObjects];
+                pendingAdExtInf = NO;
+                continue;
+            }
+            [outLines addObjectsFromArray:pendingMeta];
+            [pendingMeta removeAllObjects];
+            pendingAdExtInf = NO;
+
+            NSString *resolved = ti_resolveMediaURI(trimmed, baseURL);
+            if (![resolved isEqualToString:trimmed]) rewroteRelativeURI = YES;
+            [outLines addObject:resolved];
+            keptSegments++;
+            continue;
         }
 
-        inAdBlock = NO;
-        [keptLines addObject:line];
+        if (pendingMeta.count > 0) {
+            [outLines addObjectsFromArray:pendingMeta];
+            [pendingMeta removeAllObjects];
+        }
+        [outLines addObject:line];
     }
 
-    NSString *resultStr = [[keptLines componentsJoinedByString:@"\n"] stringByAppendingString:@"\n"];
+    if (pendingMeta.count > 0) {
+        [outLines addObjectsFromArray:pendingMeta];
+    }
+
+    // Never return an empty media playlist during a full-window ad break; fall back safely
+    if (strippedSegments > 0 && keptSegments == 0) {
+        if (!baseURL) return data;
+        // Resolve relative URIs only without dropping segments
+        NSMutableArray<NSString *> *safeLines = [NSMutableArray arrayWithCapacity:lines.count];
+        BOOL changed = NO;
+        for (NSString *line in lines) {
+            NSString *trimmed = [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+            if (trimmed.length > 0 && ![trimmed hasPrefix:@"#"]) {
+                NSString *resolved = ti_resolveMediaURI(trimmed, baseURL);
+                if (![resolved isEqualToString:trimmed]) changed = YES;
+                [safeLines addObject:resolved];
+            } else if (trimmed.length > 0) {
+                [safeLines addObject:line];
+            }
+        }
+        if (!changed) return data;
+        NSData *safeData = [[[safeLines componentsJoinedByString:@"\n"] stringByAppendingString:@"\n"] dataUsingEncoding:NSUTF8StringEncoding];
+        return safeData.length ? safeData : data;
+    }
+
+    if (strippedSegments == 0 && !rewroteRelativeURI) {
+        return data;
+    }
+    if (strippedSegments > 0) {
+        ti_log(@"[AdStrip] Stripped %lu ad segment(s), kept %lu live segment(s)", (unsigned long)strippedSegments, (unsigned long)keptSegments);
+    }
+    NSString *resultStr = [[outLines componentsJoinedByString:@"\n"] stringByAppendingString:@"\n"];
     NSData *resultData = [resultStr dataUsingEncoding:NSUTF8StringEncoding];
     return resultData.length > 0 ? resultData : data;
+}
+
+static NSData *ti_rewriteMasterPlaylistForMediaInterception(NSData *data) {
+    if (!data.length || ![TWImmortalSettings boolForKey:kTIStripAdSegments defaultValue:YES]) {
+        return data;
+    }
+    NSString *text = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+    if (!text.length || ![text containsString:@"#EXT-X-STREAM-INF:"]) {
+        return data;
+    }
+    NSArray<NSString *> *lines = [text componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]];
+    NSMutableArray<NSString *> *outLines = [NSMutableArray arrayWithCapacity:lines.count];
+    BOOL changed = NO;
+    for (NSString *line in lines) {
+        NSString *trimmed = [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+        if ([trimmed hasPrefix:@"https://"] && [trimmed containsString:@".m3u8"]) {
+            [outLines addObject:[@"ti-stream-media://" stringByAppendingString:[trimmed substringFromIndex:8]]];
+            changed = YES;
+        } else {
+            [outLines addObject:line];
+        }
+    }
+    if (!changed) return data;
+    NSData *outData = [[[outLines componentsJoinedByString:@"\n"] stringByAppendingString:@"\n"] dataUsingEncoding:NSUTF8StringEncoding];
+    return outData.length ? outData : data;
+}
+
+static void ti_respondWithPlaylistData(AVAssetResourceLoadingRequest *loadingRequest, NSData *playlistData) {
+    if (loadingRequest.contentInformationRequest) {
+        loadingRequest.contentInformationRequest.contentType = @"com.apple.mpegurl";
+        loadingRequest.contentInformationRequest.byteRangeAccessSupported = NO;
+        loadingRequest.contentInformationRequest.contentLength = (long long)playlistData.length;
+    }
+    [loadingRequest.dataRequest respondWithData:playlistData];
+    [loadingRequest finishLoading];
+}
+
+static void ti_finishMasterManifest(AVAssetResourceLoadingRequest *loadingRequest, NSData *rawData) {
+    NSData *filtered = ti_filterAudioOnlyManifest(rawData);
+    NSData *rewritten = ti_rewriteMasterPlaylistForMediaInterception(filtered);
+    ti_respondWithPlaylistData(loadingRequest, rewritten);
 }
 
 static NSError *ti_manifestError(NSData *data, NSURLResponse *response, NSError *error) {
@@ -717,18 +840,37 @@ static NSError *ti_manifestError(NSData *data, NSURLResponse *response, NSError 
 
 - (BOOL)resourceLoader:(AVAssetResourceLoader *)resourceLoader shouldWaitForLoadingOfRequestedResource:(AVAssetResourceLoadingRequest *)loadingRequest {
     NSURL *URL = loadingRequest.request.URL;
+    if ([URL.scheme isEqualToString:@"ti-stream-media"]) {
+        NSURLComponents *components = [NSURLComponents componentsWithURL:URL resolvingAgainstBaseURL:YES];
+        components.scheme = @"https";
+        NSURL *httpsURL = components.URL;
+        if (!httpsURL) return NO;
+        NSMutableURLRequest *mediaReq = loadingRequest.request.mutableCopy;
+        mediaReq.URL = httpsURL;
+        NSURLSession *directSession = [NSURLSession sharedSession];
+        [[directSession dataTaskWithRequest:mediaReq completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+            error = ti_manifestError(data, response, error);
+            if (error) {
+                [loadingRequest finishLoadingWithError:error];
+            } else {
+                NSData *clean = ti_stripAdSegmentsFromManifest(data, httpsURL);
+                ti_respondWithPlaylistData(loadingRequest, clean);
+            }
+        }] resume];
+        return YES;
+    }
+
     if (![URL.scheme isEqualToString:@"ti-stream"]) {
         return NO;
     }
     
-    AVAssetResourceLoadingDataRequest *dataRequest = loadingRequest.dataRequest;
     NSURLComponents *components = [NSURLComponents componentsWithURL:URL resolvingAgainstBaseURL:YES];
     components.scheme = @"https";
     NSMutableURLRequest *request = loadingRequest.request.mutableCopy;
     request.URL = components.URL;
     
-    BOOL hasControlD = [TWImmortalSettings boolForKey:kTIUseControlD defaultValue:NO] && [TWImmortalSettings effectiveControlDURL].length > 0;
-    BOOL hasHTTPProxy = [TWImmortalSettings effectiveProxyAddress].length > 0;
+    BOOL hasControlD = [TWImmortalSettings boolForKey:kTIUseControlD defaultValue:NO] && [TWImmortalSettings effectiveControlDURLs].count > 0;
+    BOOL hasHTTPProxy = [TWImmortalSettings effectiveProxyAddresses].count > 0;
     
     if (!hasControlD && !hasHTTPProxy) {
         NSURLSession *directSession = [NSURLSession sharedSession];
@@ -737,8 +879,7 @@ static NSError *ti_manifestError(NSData *data, NSURLResponse *response, NSError 
             if (error) {
                 [loadingRequest finishLoadingWithError:error];
             } else {
-                [dataRequest respondWithData:ti_filterAudioOnlyManifest(data)];
-                [loadingRequest finishLoading];
+                ti_finishMasterManifest(loadingRequest, data);
             }
         }] resume];
         return YES;
@@ -753,9 +894,7 @@ static NSError *ti_manifestError(NSData *data, NSURLResponse *response, NSError 
                 if (fErr) {
                     [loadingRequest finishLoadingWithError:fErr];
                 } else {
-                    NSData *clean = ti_stripAdSegmentsFromManifest(fData);
-                    [dataRequest respondWithData:ti_filterAudioOnlyManifest(clean)];
-                    [loadingRequest finishLoading];
+                    ti_finishMasterManifest(loadingRequest, fData);
                 }
             }] resume];
             return;
@@ -766,6 +905,8 @@ static NSError *ti_manifestError(NSData *data, NSURLResponse *response, NSError 
         void (^__block tryNextProxy)(void);
         void (^tryNextProxyBlock)(void) = ^{
             if (proxyIdx >= proxyList.count) {
+                // Break the recursive block's self-retain cycle before direct fallback.
+                tryNextProxy = nil;
                 // All proxies exhausted, direct fallback
                 NSURLSession *directSession = [NSURLSession sharedSession];
                 [[directSession dataTaskWithRequest:request completionHandler:^(NSData *fData, NSURLResponse *fRes, NSError *fErr) {
@@ -773,9 +914,7 @@ static NSError *ti_manifestError(NSData *data, NSURLResponse *response, NSError 
                     if (fErr) {
                         [loadingRequest finishLoadingWithError:fErr];
                     } else {
-                        NSData *clean = ti_stripAdSegmentsFromManifest(fData);
-                        [dataRequest respondWithData:ti_filterAudioOnlyManifest(clean)];
-                        [loadingRequest finishLoading];
+                        ti_finishMasterManifest(loadingRequest, fData);
                     }
                 }] resume];
                 return;
@@ -807,22 +946,17 @@ static NSError *ti_manifestError(NSData *data, NSURLResponse *response, NSError 
                 authDelegate = [[TIProxyAuthDelegate alloc] init];
                 authDelegate.username = user;
                 authDelegate.password = pass ?: @"";
-                NSString *creds = [NSString stringWithFormat:@"%@:%@", user, pass ?: @""];
-                NSString *b64 = [[creds dataUsingEncoding:NSUTF8StringEncoding] base64EncodedStringWithOptions:0];
-                if (b64.length > 0) {
-                    config.HTTPAdditionalHeaders = @{
-                        @"Proxy-Authorization": [@"Basic " stringByAppendingString:b64]
-                    };
-                }
+                // Proxy credentials are supplied only in the proxy authentication challenge,
+                // never as a general session header that could reach the origin server.
             }
 
             NSURLSession *session = [NSURLSession sessionWithConfiguration:config delegate:authDelegate delegateQueue:nil];
             [[session dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
                 [session finishTasksAndInvalidate];
                 if (!ti_manifestError(data, response, error)) {
-                    NSData *clean = ti_stripAdSegmentsFromManifest(data);
-                    [dataRequest respondWithData:ti_filterAudioOnlyManifest(clean)];
-                    [loadingRequest finishLoading];
+                    // A successful endpoint ends the retry chain and releases its recursive block.
+                    tryNextProxy = nil;
+                    ti_finishMasterManifest(loadingRequest, data);
                 } else {
                     tryNextProxy();
                 }
@@ -838,26 +972,37 @@ static NSError *ti_manifestError(NSData *data, NSURLResponse *response, NSError 
             BOOL allowRacing = [TWImmortalSettings boolForKey:kTIControlDRacing defaultValue:YES] && dohURLs.count > 1;
 
             if (!allowRacing || dohURLs.count == 1) {
-                // Single endpoint or sequential
-                NSString *dohURL = dohURLs.firstObject;
-                ti_resolveHostViaControlD(request.URL.host, dohURL, ^(NSString *ipv4) {
-                    if (ipv4.length) {
-                        ti_fetchHTTPSViaIP(request, ipv4, ^(NSData *data, NSError *err) {
-                            if (!err && ti_isValidManifest(data)) {
-                                ti_log(@"[ControlD] Served manifest via %@", ipv4);
-                                NSData *clean = ti_stripAdSegmentsFromManifest(data);
-                                [dataRequest respondWithData:ti_filterAudioOnlyManifest(clean)];
-                                [loadingRequest finishLoading];
-                            } else {
-                                ti_log(@"[ControlD] Fetch failed via %@, falling back to HTTP proxy", ipv4);
-                                runHTTPProxyAndDirectFallback();
-                            }
-                        });
-                    } else {
-                        ti_log(@"[ControlD] DoH resolve failed, falling back to HTTP proxy");
+                // Single endpoint or sequential fallback across configured Control D endpoints
+                __block NSUInteger dohIdx = 0;
+                void (^__block tryNextControlD)(void);
+                void (^tryNextControlDBlock)(void) = ^{
+                    if (dohIdx >= dohURLs.count) {
+                        tryNextControlD = nil;
+                        ti_log(@"[ControlD] All %lu endpoint(s) failed, falling back to HTTP proxy", (unsigned long)dohURLs.count);
                         runHTTPProxyAndDirectFallback();
+                        return;
                     }
-                });
+                    NSString *dohURL = dohURLs[dohIdx++];
+                    ti_resolveHostViaControlD(request.URL.host, dohURL, ^(NSString *ipv4) {
+                        if (ipv4.length) {
+                            ti_fetchHTTPSViaIP(request, ipv4, ^(NSData *data, NSError *err) {
+                                if (!err && ti_isValidManifest(data)) {
+                                    tryNextControlD = nil;
+                                    ti_log(@"[ControlD] Served manifest via %@", ipv4);
+                                    ti_finishMasterManifest(loadingRequest, data);
+                                } else {
+                                    ti_log(@"[ControlD] Fetch failed via %@, trying next endpoint", ipv4);
+                                    tryNextControlD();
+                                }
+                            });
+                        } else {
+                            ti_log(@"[ControlD] DoH resolve failed for %@, trying next endpoint", dohURL);
+                            tryNextControlD();
+                        }
+                    });
+                };
+                tryNextControlD = tryNextControlDBlock;
+                tryNextControlD();
                 return YES;
             }
 
@@ -870,14 +1015,10 @@ static NSError *ti_manifestError(NSData *data, NSURLResponse *response, NSError 
             void (^evaluateCompletion)(void) = ^{
                 if (firstCleanManifest) {
                     ti_log(@"[ControlD-Race] Winner: Clean ad-free manifest found");
-                    NSData *clean = ti_stripAdSegmentsFromManifest(firstCleanManifest);
-                    [dataRequest respondWithData:ti_filterAudioOnlyManifest(clean)];
-                    [loadingRequest finishLoading];
+                    ti_finishMasterManifest(loadingRequest, firstCleanManifest);
                 } else if (firstAnyManifest) {
-                    ti_log(@"[ControlD-Race] No completely ad-free manifest; serving fallback stripped manifest");
-                    NSData *clean = ti_stripAdSegmentsFromManifest(firstAnyManifest);
-                    [dataRequest respondWithData:ti_filterAudioOnlyManifest(clean)];
-                    [loadingRequest finishLoading];
+                    ti_log(@"[ControlD-Race] Serving fastest fallback manifest");
+                    ti_finishMasterManifest(loadingRequest, firstAnyManifest);
                 } else {
                     ti_log(@"[ControlD-Race] All endpoints failed; falling back to HTTP proxy");
                     runHTTPProxyAndDirectFallback();
@@ -939,11 +1080,12 @@ static TIAssetResourceLoaderDelegate *tiResourceLoaderDelegate = nil;
 - (instancetype)initWithURL:(NSURL *)URL options:(NSDictionary<NSString *, id> *)options {
     NSString *urlStr = URL.absoluteString;
     BOOL audioOnlyEnabled = [TWImmortalSettings boolForKey:kTIAudioOnlyMode defaultValue:NO];
-    BOOL hasControlD = [TWImmortalSettings boolForKey:kTIUseControlD defaultValue:NO] && [TWImmortalSettings effectiveControlDURL].length > 0;
-    BOOL hasHTTPProxy = [TWImmortalSettings effectiveProxyAddress].length > 0;
+    BOOL stripAdsEnabled = [TWImmortalSettings boolForKey:kTIStripAdSegments defaultValue:YES];
+    BOOL hasControlD = [TWImmortalSettings boolForKey:kTIUseControlD defaultValue:NO] && [TWImmortalSettings effectiveControlDURLs].count > 0;
+    BOOL hasHTTPProxy = [TWImmortalSettings effectiveProxyAddresses].count > 0;
     BOOL hasProxyRoute = hasControlD || hasHTTPProxy;
     
-    if ((hasProxyRoute || audioOnlyEnabled) && [urlStr containsString:@".m3u8"] && [urlStr containsString:@"usher.ttvnw.net"]) {
+    if ((hasProxyRoute || audioOnlyEnabled || stripAdsEnabled) && [urlStr containsString:@".m3u8"] && [urlStr containsString:@"usher.ttvnw.net"]) {
         NSURLComponents *comps = [NSURLComponents componentsWithURL:URL resolvingAgainstBaseURL:NO];
         comps.scheme = @"ti-stream";
         URL = comps.URL;
@@ -1692,13 +1834,9 @@ static NSData *ti_filterGQLResponse(NSData *data, NSURLRequest *request) {
     NSURLRequest *req = dataTask.currentRequest ?: dataTask.originalRequest;
     if (req) {
         TI_stashGQLHeaders(req);
-        
-        // Check for channel points claim in raw data stream
-        TI_checkPointsInFrame([[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding]);
-        
     }
     
-    // Pass filtered response for ads/stories
+    // Pass filtered response for overlays/drops/points
     %orig(session, dataTask, ti_filterGQLResponse(data, req));
 }
 
@@ -3061,6 +3199,7 @@ static void ti_triggerSleepShutdown(NSString *reason) {
     ti_sleepEndTime = 0;
     UIApplication.sharedApplication.idleTimerDisabled = NO;
 
+#ifndef TWIMMORTAL_JAILED
     if ([TWImmortalSettings boolForKey:kTISleepLockScreen defaultValue:YES] &&
         !ti_sleepScreenOffDone &&
         UIApplication.sharedApplication.applicationState == UIApplicationStateActive) {
@@ -3071,6 +3210,7 @@ static void ti_triggerSleepShutdown(NSString *reason) {
                                              NULL,
                                              true);
     }
+#endif
 }
 
 void TI_handleStreamEndedForSleepTimer(NSString *reason) {
@@ -3775,8 +3915,9 @@ static void ti_confirmFollowAction(void (^proceed)(void)) {
         NSString *alabel = self.accessibilityLabel;
         if ((aid && [aid rangeOfString:@"clip" options:NSCaseInsensitiveSearch].location != NSNotFound) ||
             (alabel && [alabel rangeOfString:@"clip" options:NSCaseInsensitiveSearch].location != NSNotFound)) {
-            if ([self.superview.description containsString:@"TheaterPlayerControls"] ||
-                [self.superview.description containsString:@"VideoPosition"]) {
+            NSString *superCls = self.superview ? NSStringFromClass(self.superview.class) : @"";
+            if ([superCls containsString:@"TheaterPlayerControls"] ||
+                [superCls containsString:@"VideoPosition"]) {
                 self.hidden = YES;
                 self.alpha = 0.0;
                 self.frame = CGRectZero;

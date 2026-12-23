@@ -1,6 +1,10 @@
 TARGET := iphone:clang:latest:15.0
 ARCHS = arm64 arm64e
-THEOS_PACKAGE_SCHEME = rootless
+ifeq ($(ROOTFUL),1)
+THEOS_PACKAGE_SCHEME =
+else
+THEOS_PACKAGE_SCHEME ?= rootless
+endif
 
 include $(THEOS)/makefiles/common.mk
 

@@ -1,6 +1,6 @@
 #import <UIKit/UIKit.h>
 
-#define TI_VERSION                  @"2027-HOHO.3"
+#define TI_VERSION                  @"2027-HOHO.6"
 #define TI_GITHUB_URL               @"https://github.com/teebee1337/TWImmortal"
 #define TI_SUPPORT_URL              @"https://buymeacoffee.com/turkbro"
 
@@ -50,13 +50,10 @@
 #define kTICustomProxyAddress       @"kTICustomProxyAddress"       // Custom proxy address
 #define kTIUseCustomProxy           @"kTIUseCustomProxy"           // Toggle for custom proxy
 
-#define TI_DEFAULT_CONTROLD_URL     @""
-
 void TI_setSleepTimerMinutes(NSInteger minutes);
 NSInteger TI_sleepTimerRemainingSeconds(void);
 void TI_registerActivePlayer(id player);
 void TI_handleStreamEndedForSleepTimer(NSString *reason);
-void TI_promptCustomSleepTimerFromViewController(UIViewController *presenter, void (^onUpdated)(void));
 void TI_presentSleepTimerSheetFromViewController(UIViewController *presenter, void (^onUpdated)(void));
 void TI_showToast(NSString *message);
 NSString *TI_debugLogPath(void);
@@ -82,6 +79,8 @@ void TI_applyCharcoalNavBar(UINavigationBar *navBar);
 + (void)setBool:(BOOL)value forKey:(NSString *)key;
 + (NSString *)stringForKey:(NSString *)key defaultValue:(NSString *)defaultValue;
 + (void)setString:(NSString *)value forKey:(NSString *)key;
++ (NSString *)savedProxyAddress;
++ (NSArray<NSString *> *)savedProxyAddresses;
 + (NSString *)effectiveProxyAddress;
 + (NSArray<NSString *> *)effectiveProxyAddresses;
 + (NSString *)effectiveControlDURL;
